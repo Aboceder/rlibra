@@ -3,19 +3,31 @@ import type {
   CommentItem,
   CommentReaction,
   Emoji,
-  PostAuthor,
+  EquippedBadge,
   PostSummary,
 } from "./api";
 
-type AuthorLike = Pick<PostAuthor, "username"> & {
+type AuthorLike = {
+  id?: string;
+  username?: string;
   is_pro?: boolean;
   level?: number;
+  role?: string;
+  equipped_badges?: EquippedBadge[];
 };
+
+export const PRO_ICON_URL = "https://r2.2libra.com/site/pro.png";
 
 export function postUrl(post: Pick<PostSummary, "short_id" | "node">): string {
   const slug = post.node?.slug;
   if (!slug) return "https://2libra.com";
   return `https://2libra.com/post/${encodeURIComponent(slug)}/${encodeURIComponent(post.short_id)}`;
+}
+
+export function authorRoleTag(role: string | undefined): string | undefined {
+  if (role === "admin") return "Admin";
+  if (role === "guardian") return "Guardian";
+  return undefined;
 }
 
 export function authorLabel(
@@ -24,7 +36,6 @@ export function authorLabel(
 ): string {
   if (!author || !author.username) return "匿名";
   const parts = [author.username];
-  if (author.is_pro) parts.push("PRO");
   if (includeLevel && typeof author.level === "number") {
     parts.push(`Lv.${author.level}`);
   }
@@ -75,6 +86,41 @@ const EMOJI_SIZE = 20;
 const CONTENT_IMAGE_WIDTH = 400;
 const MARKDOWN_IMAGE_PATTERN =
   /!\[([^\]]*)\]\(((?!data:)[^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g;
+const SITE_URL = "https://2libra.com";
+const MENTION_PATTERN =
+  /(^|[\s([{（【「『《，。！？；：、,;:!?>])(@[A-Za-z0-9_-]{3,36})(?![A-Za-z0-9_@-])/g;
+const PROTECTED_MARKDOWN_PATTERN =
+  /```[\s\S]*?```|~~~[\s\S]*?~~~|`+[^`\n]*`+|!?\[[^\]]*\]\((?:[^()\n]|\([^()\n]*\))*\)|https?:\/\/\S+|<[^>\n]+>/g;
+
+function linkMentions(markdown: string): string {
+  const protectedSegments: string[] = [];
+  const withPlaceholders = markdown.replace(
+    PROTECTED_MARKDOWN_PATTERN,
+    (segment) => {
+      const index = protectedSegments.push(segment) - 1;
+      return `\uE000${index}\uE001`;
+    },
+  );
+
+  const linked = withPlaceholders.replace(
+    MENTION_PATTERN,
+    (match, prefix: string, mention: string) => {
+      const username = mention.slice(1);
+      return `${prefix}[${mention}](${SITE_URL}/user/${encodeURIComponent(username)}/about)`;
+    },
+  );
+
+  return linked.replace(/\uE000(\d+)\uE001/g, (match, index: string) => {
+    return protectedSegments[Number(index)] ?? "";
+  });
+}
+
+export function renderMention(username: string | undefined): string {
+  if (!username || username === "匿名" || username === "deleted_user") {
+    return `**@${username || "匿名"}**`;
+  }
+  return `[@${username}](${SITE_URL}/user/${encodeURIComponent(username)}/about)`;
+}
 
 function appendRaycastImageSize(
   url: string,
@@ -95,11 +141,12 @@ function appendRaycastImageSize(
 export function renderMarkdown(content: string, emojis: Emoji[]): string {
   if (!content) return content;
 
+  const linkedContent = linkMentions(content);
   const emojiByCode = new Map(emojis.map((emoji) => [emoji.code, emoji]));
   const withEmojis =
     emojiByCode.size === 0
-      ? content
-      : content.replace(/:([^\s:]+):/g, (match) => {
+      ? linkedContent
+      : linkedContent.replace(/:([^\s:]+):/g, (match) => {
           const emoji = emojiByCode.get(match);
           if (!emoji) return match;
           const alt = emoji.name.replace(/[[\]]/g, "");
@@ -224,13 +271,83 @@ function fallbackAvatarUrl(username: string): string {
 }
 
 export function renderAvatar(
-  author: { username?: string; avatar_url?: string | null } | null | undefined,
+  author: { username?: string } | null | undefined,
   size = 20,
+  source?: string,
 ): string {
   if (!author) return "👤";
 
-  const source = author.avatar_url || fallbackAvatarUrl(author.username ?? "");
-  return `<img src="${escapeHtml(source)}" width="${size}" height="${size}" alt="" align="absmiddle" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;" />`;
+  const resolvedSource = source || fallbackAvatarUrl(author.username ?? "");
+  return `<img src="${escapeHtml(resolvedSource)}" width="${size}" height="${size}" alt="" align="absmiddle" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;" />`;
+}
+
+function renderInlineIcon(
+  url: string,
+  size: number,
+  alt: string,
+  title?: string,
+): string {
+  const titleAttribute = title ? ` title="${escapeHtml(title)}"` : "";
+  return `<img src="${escapeHtml(url)}" width="${size}" height="${size}" alt="${escapeHtml(alt)}"${titleAttribute} align="absmiddle" style="width:${size}px;height:${size}px;object-fit:contain;" />`;
+}
+
+function renderAuthorIcons(author: AuthorLike): string {
+  const icons: string[] = [];
+
+  if (author.is_pro) {
+    icons.push(renderInlineIcon(PRO_ICON_URL, 14, "2Libra Pro"));
+  }
+
+  for (const equipped of author.equipped_badges ?? []) {
+    const badge = equipped.badge;
+    const url = badge?.icon_url ?? badge?.icon_url_large;
+    if (!url) continue;
+
+    const name = badge?.name ?? "徽章";
+    const title = badge?.description ? `${name} · ${badge.description}` : name;
+    icons.push(renderInlineIcon(url, 14, name, title));
+  }
+
+  return icons.length > 0 ? ` ${icons.join(" ")}` : "";
+}
+
+export function renderAuthorMarkdown(
+  author: AuthorLike | null | undefined,
+  options: {
+    includeLevel?: boolean;
+    tags?: string[];
+    showIcons?: boolean;
+  } = {},
+): string {
+  if (!author || !author.username) return "**匿名**";
+
+  const icons = options.showIcons === false ? "" : renderAuthorIcons(author);
+  const parts = [`**${author.username}**${icons}`];
+
+  if (options.tags?.length) {
+    parts.push(options.tags.join(" · "));
+  }
+  if (options.includeLevel && typeof author.level === "number") {
+    parts.push(`Lv.${author.level}`);
+  }
+
+  return parts.join(" · ");
+}
+
+export function commentRoleTags(
+  comment: CommentItem,
+  postAuthorId?: string,
+): string[] {
+  const author = comment.author;
+  if (!author || comment.is_deleted || comment.alias_id) return [];
+
+  const tags: string[] = [];
+  if (postAuthorId && author.id === postAuthorId) tags.push("OP");
+
+  const roleTag = authorRoleTag(author.role);
+  if (roleTag) tags.push(roleTag);
+
+  return tags;
 }
 
 export function renderReactionPills(

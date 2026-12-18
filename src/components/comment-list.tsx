@@ -7,14 +7,18 @@ import {
   describeError,
   getReplies,
 } from "../lib/api";
+import { getCachedAvatar, loadCircularAvatars } from "../lib/avatars";
 import { loadEmojis } from "../lib/emojis";
 import {
   authorLabel,
   commentDepthPrefix,
   commentFloorLabel,
   commentReactions,
+  commentRoleTags,
   formatDate,
+  renderMention,
   renderAvatar,
+  renderAuthorMarkdown,
   renderMarkdown,
   renderReactionBar,
 } from "../lib/format";
@@ -28,6 +32,7 @@ interface CommentListProps {
   shortId: string;
   postUrl: string;
   commentCount?: number;
+  postAuthorId?: string;
 }
 
 interface FlattenedComment {
@@ -68,6 +73,21 @@ function mergeComments(
 ): CommentItem[] {
   const seen = new Set(previous.map((comment) => comment.id));
   return [...previous, ...next.filter((comment) => !seen.has(comment.id))];
+}
+
+function collectAvatarUrls(state: CommentsState): string[] {
+  const urls = new Set<string>();
+  const seen = new Set<string>();
+
+  const walk = (comment: CommentItem) => {
+    if (!comment?.id || seen.has(comment.id)) return;
+    seen.add(comment.id);
+    if (comment.author?.avatar_url) urls.add(comment.author.avatar_url);
+    for (const child of comment.children ?? []) walk(child);
+  };
+
+  for (const comment of [...state.pinned, ...state.items]) walk(comment);
+  return [...urls];
 }
 
 async function fetchAllReplies(
@@ -112,7 +132,9 @@ function renderCommentTree(
   depth: number,
   isPinned: boolean,
   emojis: Emoji[],
+  avatarSources: Record<string, string>,
   seen: Set<string>,
+  postAuthorId?: string,
   parentAuthor?: string,
 ): { markdown: string; count: number } {
   if (!comment?.id || seen.has(comment.id)) {
@@ -120,14 +142,21 @@ function renderCommentTree(
   }
   seen.add(comment.id);
 
-  const author = authorLabel(comment.author, true);
+  const showIdentity = !comment.is_deleted && !comment.alias_id;
+  const author = renderAuthorMarkdown(comment.author, {
+    includeLevel: true,
+    tags: commentRoleTags(comment, postAuthorId),
+    showIcons: showIdentity,
+  });
   const floor = depth === 0 ? ` · ${commentFloorLabel(comment)}` : "";
-  const header = `${renderAvatar(comment.author)} **${isPinned ? "📌 " : ""}${author}** _${formatDate(comment.created_at)}_${floor}`;
+  const avatarUrl = comment.author?.avatar_url;
+  const avatarSource = avatarUrl ? avatarSources[avatarUrl] : undefined;
+  const header = `${renderAvatar(comment.author, 20, avatarSource)} ${isPinned ? "📌 " : ""}${author} _${formatDate(comment.created_at)}_${floor}`;
   const content = comment.content?.trim();
   const hasContentMention = Boolean(content?.startsWith("@"));
   const replyTarget =
     depth > 0 && (comment.is_deleted || !hasContentMention)
-      ? `**@${parentAuthor ?? comment.parent?.author?.username ?? "匿名"}**`
+      ? renderMention(parentAuthor ?? comment.parent?.author?.username)
       : "";
 
   let body: string;
@@ -161,7 +190,9 @@ function renderCommentTree(
         depth + 1,
         false,
         emojis,
+        avatarSources,
         seen,
+        postAuthorId,
         comment.author?.username,
       ),
     )
@@ -189,7 +220,9 @@ function buildCommentsMarkdown(
   items: CommentItem[],
   pinned: CommentItem[],
   emojis: Emoji[],
+  avatarSources: Record<string, string>,
   postUrl: string,
+  postAuthorId?: string,
 ): string {
   const attribution = `内容来自 2Libra 用户，版权归原作者所有。原文链接：[在 2Libra 查看](${postUrl})`;
   const seen = new Set<string>();
@@ -197,7 +230,15 @@ function buildCommentsMarkdown(
   let total = 0;
 
   for (const comment of pinned) {
-    const result = renderCommentTree(comment, 0, true, emojis, seen);
+    const result = renderCommentTree(
+      comment,
+      0,
+      true,
+      emojis,
+      avatarSources,
+      seen,
+      postAuthorId,
+    );
     if (result.markdown) {
       sections.push(result.markdown);
       total += result.count;
@@ -205,7 +246,15 @@ function buildCommentsMarkdown(
   }
 
   for (const comment of items) {
-    const result = renderCommentTree(comment, 0, false, emojis, seen);
+    const result = renderCommentTree(
+      comment,
+      0,
+      false,
+      emojis,
+      avatarSources,
+      seen,
+      postAuthorId,
+    );
     if (result.markdown) {
       sections.push(result.markdown);
       total += result.count;
@@ -219,10 +268,15 @@ function buildCommentsMarkdown(
   return `**共 ${total} 条评论**\n\n${sections.join("\n\n---\n\n")}\n\n---\n\n${attribution}`;
 }
 
-function buildCommentsPlainText(flattened: FlattenedComment[]): string {
+function buildCommentsPlainText(
+  flattened: FlattenedComment[],
+  postAuthorId?: string,
+): string {
   return flattened
     .map(({ comment, depth, isPinned }) => {
-      const header = `${isPinned ? "[置顶] " : ""}${commentDepthPrefix(depth)}${commentFloorLabel(comment)} ${authorLabel(comment.author, true)}`;
+      const tags = commentRoleTags(comment, postAuthorId);
+      const tagText = tags.length > 0 ? ` [${tags.join(" / ")}]` : "";
+      const header = `${isPinned ? "[置顶] " : ""}${commentDepthPrefix(depth)}${commentFloorLabel(comment)} ${authorLabel(comment.author, true)}${tagText}`;
       const content = comment.is_deleted
         ? "该评论已删除"
         : comment.content?.trim() || "（空评论）";
@@ -235,11 +289,15 @@ export function CommentListView({
   shortId,
   postUrl,
   commentCount,
+  postAuthorId,
 }: CommentListProps) {
   const [comments, setComments] = useState<CommentsState>({
     items: [],
     pinned: [],
   });
+  const [avatarSources, setAvatarSources] = useState<Record<string, string>>(
+    {},
+  );
   const [emojis, setEmojis] = useState<Emoji[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -282,6 +340,27 @@ export function CommentListView({
     return () => controller.abort();
   }, [shortId, reloadKey]);
 
+  useEffect(() => {
+    const urls = collectAvatarUrls(comments);
+    if (urls.length === 0) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    loadCircularAvatars(urls, controller.signal)
+      .then((loaded) => {
+        if (cancelled || Object.keys(loaded).length === 0) return;
+        setAvatarSources((previous) => ({ ...previous, ...loaded }));
+      })
+      .catch(() => {
+        // 头像加载失败时保留首字母占位头像
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [comments]);
+
   const refresh = useCallback(() => {
     setReloadKey((value) => value + 1);
   }, []);
@@ -291,6 +370,15 @@ export function CommentListView({
     [comments.items, comments.pinned],
   );
 
+  const resolvedAvatarSources = useMemo(() => {
+    const result: Record<string, string> = {};
+    for (const url of collectAvatarUrls(comments)) {
+      const source = avatarSources[url] ?? getCachedAvatar(url);
+      if (source) result[url] = source;
+    }
+    return result;
+  }, [avatarSources, comments]);
+
   const markdown = useMemo(() => {
     if (error) return `**评论加载失败**\n\n${error}`;
     if (isLoading) return "_正在加载全部评论…_";
@@ -298,9 +386,20 @@ export function CommentListView({
       comments.items,
       comments.pinned,
       emojis,
+      resolvedAvatarSources,
       postUrl,
+      postAuthorId,
     );
-  }, [comments.items, comments.pinned, emojis, error, isLoading, postUrl]);
+  }, [
+    comments.items,
+    comments.pinned,
+    emojis,
+    error,
+    isLoading,
+    postAuthorId,
+    postUrl,
+    resolvedAvatarSources,
+  ]);
 
   const navigationTitle =
     typeof commentCount === "number" && commentCount > 0
@@ -308,8 +407,8 @@ export function CommentListView({
       : "评论";
 
   const plainText = useMemo(
-    () => buildCommentsPlainText(flattened),
-    [flattened],
+    () => buildCommentsPlainText(flattened, postAuthorId),
+    [flattened, postAuthorId],
   );
 
   return (

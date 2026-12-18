@@ -8,6 +8,24 @@ const RETRY_DELAY_MS = 300;
 
 export type HotPeriod = "24h" | "7d";
 
+export interface BadgeInfo {
+  id?: string;
+  code?: string;
+  name?: string;
+  description?: string;
+  icon_url?: string;
+  icon_url_large?: string;
+}
+
+export interface EquippedBadge {
+  id?: string;
+  user_id?: string;
+  badge_id?: string;
+  badge?: BadgeInfo;
+  equipped_at?: string;
+  status?: { text?: string; updated_at?: number } | null;
+}
+
 export interface PostAuthor {
   id: string;
   username: string;
@@ -15,6 +33,7 @@ export interface PostAuthor {
   level?: number;
   is_pro?: boolean;
   role?: string;
+  equipped_badges?: EquippedBadge[];
 }
 
 export interface PostNode {
@@ -73,6 +92,7 @@ export interface CommentAuthor {
   level?: number;
   is_pro?: boolean;
   role?: string;
+  equipped_badges?: EquippedBadge[];
 }
 
 export interface CommentReaction {

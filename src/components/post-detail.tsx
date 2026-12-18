@@ -22,9 +22,11 @@ import { loadEmojis } from "../lib/emojis";
 import {
   accessGuardLabel,
   authorLabel,
+  authorRoleTag,
   formatDate,
   postTypeLabel,
   postUrl,
+  PRO_ICON_URL,
   renderReactionBar,
   renderMarkdown,
 } from "../lib/format";
@@ -112,8 +114,14 @@ export function PostDetailView({ shortId, summary }: PostDetailViewProps) {
   const hasTitle = Boolean(post?.title?.trim() || summary?.title?.trim());
   const url = post ? postUrl(post) : summary ? postUrl(summary) : SITE_URL;
   const commentCount = post?.comment_count ?? summary?.comment_count ?? 0;
+  const postAuthorId = post?.author?.id ?? summary?.author?.id;
   const commentsBlocked = Boolean(
     post?.access_guard && post.access_guard.passed === false,
+  );
+  const roleTag = authorRoleTag(post?.author?.role);
+  const authorBadges = post?.author?.equipped_badges ?? [];
+  const hasAuthorIdentity = Boolean(
+    post?.author?.is_pro || authorBadges.length > 0 || roleTag,
   );
 
   const markdown = useMemo(() => {
@@ -139,6 +147,35 @@ export function PostDetailView({ shortId, summary }: PostDetailViewProps) {
               : Icon.EyeDisabled
         }
       />
+      {hasAuthorIdentity ? (
+        <Detail.Metadata.TagList title="身份标识">
+          {post.author?.is_pro ? (
+            <Detail.Metadata.TagList.Item
+              icon={{
+                source: PRO_ICON_URL,
+                fallback: Icon.Star,
+              }}
+            />
+          ) : null}
+          {authorBadges.map((equipped, index) => {
+            const badge = equipped.badge;
+            const iconUrl = badge?.icon_url ?? badge?.icon_url_large;
+            if (!iconUrl) return null;
+
+            return (
+              <Detail.Metadata.TagList.Item
+                key={equipped.id ?? `${badge?.code ?? "badge"}-${index}`}
+                icon={{
+                  source: iconUrl,
+                  fallback: Icon.Star,
+                }}
+                text={badge?.name}
+              />
+            );
+          })}
+          {roleTag ? <Detail.Metadata.TagList.Item text={roleTag} /> : null}
+        </Detail.Metadata.TagList>
+      ) : null}
       <Detail.Metadata.Label
         title="节点"
         text={post.node ? `${post.node.name} (${post.node.slug})` : "未知节点"}
@@ -205,6 +242,7 @@ export function PostDetailView({ shortId, summary }: PostDetailViewProps) {
                   shortId={shortId}
                   postUrl={url}
                   commentCount={commentCount}
+                  postAuthorId={postAuthorId}
                 />
               }
             />
