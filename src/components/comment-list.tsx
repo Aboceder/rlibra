@@ -1,0 +1,353 @@
+import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import {
+  type CommentItem,
+  type Emoji,
+  describeError,
+  getReplies,
+} from "../lib/api";
+import { loadEmojis } from "../lib/emojis";
+import {
+  authorLabel,
+  commentDepthPrefix,
+  commentFloorLabel,
+  commentReactions,
+  formatDate,
+  renderAvatar,
+  renderMarkdown,
+  renderReactionBar,
+} from "../lib/format";
+
+const PAGE_LIMIT = 100;
+const MAX_VISIBLE_LEVELS = 3;
+const MARKDOWN_BLOCK_START =
+  /^(?:#{1,6}(?:\s|$)|[-*+]\s|\d+\.\s|>|```|~~~|(?:\*{3,}|_{3,}|-{3,})(?:\s|$))/;
+
+interface CommentListProps {
+  shortId: string;
+  postUrl: string;
+  commentCount?: number;
+}
+
+interface FlattenedComment {
+  comment: CommentItem;
+  depth: number;
+  isPinned: boolean;
+}
+
+interface CommentsState {
+  items: CommentItem[];
+  pinned: CommentItem[];
+}
+
+function flattenComments(
+  items: CommentItem[],
+  pinned: CommentItem[],
+): FlattenedComment[] {
+  const result: FlattenedComment[] = [];
+  const seen = new Set<string>();
+
+  const walk = (comment: CommentItem, depth: number, isPinned: boolean) => {
+    if (!comment?.id || seen.has(comment.id)) return;
+    seen.add(comment.id);
+    result.push({ comment, depth, isPinned });
+    for (const child of comment.children ?? []) {
+      walk(child, depth + 1, isPinned);
+    }
+  };
+
+  for (const comment of pinned) walk(comment, 0, true);
+  for (const comment of items) walk(comment, 0, false);
+  return result;
+}
+
+function mergeComments(
+  previous: CommentItem[],
+  next: CommentItem[],
+): CommentItem[] {
+  const seen = new Set(previous.map((comment) => comment.id));
+  return [...previous, ...next.filter((comment) => !seen.has(comment.id))];
+}
+
+async function fetchAllReplies(
+  shortId: string,
+  signal?: AbortSignal,
+): Promise<CommentsState> {
+  const first = await getReplies(shortId, 1, PAGE_LIMIT, signal);
+  let items = first.items ?? [];
+  let pinned = first.pinned_comments ?? first.pinned ?? [];
+  let page = first.page ?? 1;
+  let totalPages = first.total_pages ?? 1;
+
+  while (page < totalPages) {
+    const nextPage = page + 1;
+    const result = await getReplies(shortId, nextPage, PAGE_LIMIT, signal);
+    if (!result.items?.length) break;
+
+    items = mergeComments(items, result.items);
+    pinned = mergeComments(
+      pinned,
+      result.pinned_comments ?? result.pinned ?? [],
+    );
+
+    const returnedPage = result.page ?? nextPage;
+    if (returnedPage <= page) break;
+    page = returnedPage;
+    totalPages = result.total_pages ?? totalPages;
+  }
+
+  return { items, pinned };
+}
+
+function quoteBlock(markdown: string): string {
+  return markdown
+    .split("\n")
+    .map((line) => (line.trim().length > 0 ? `> ${line}` : ">"))
+    .join("\n");
+}
+
+function renderCommentTree(
+  comment: CommentItem,
+  depth: number,
+  isPinned: boolean,
+  emojis: Emoji[],
+  seen: Set<string>,
+  parentAuthor?: string,
+): { markdown: string; count: number } {
+  if (!comment?.id || seen.has(comment.id)) {
+    return { markdown: "", count: 0 };
+  }
+  seen.add(comment.id);
+
+  const author = authorLabel(comment.author, true);
+  const floor = depth === 0 ? ` · ${commentFloorLabel(comment)}` : "";
+  const header = `${renderAvatar(comment.author)} **${isPinned ? "📌 " : ""}${author}** _${formatDate(comment.created_at)}_${floor}`;
+  const content = comment.content?.trim();
+  const hasContentMention = Boolean(content?.startsWith("@"));
+  const replyTarget =
+    depth > 0 && (comment.is_deleted || !hasContentMention)
+      ? `**@${parentAuthor ?? comment.parent?.author?.username ?? "匿名"}**`
+      : "";
+
+  let body: string;
+  if (comment.is_deleted) {
+    body = replyTarget
+      ? `${replyTarget}\n\n**该评论已删除**`
+      : "**该评论已删除**";
+  } else {
+    const renderedContent = content
+      ? renderMarkdown(content, emojis)
+      : "_这条评论没有正文_";
+    const replyPrefix = replyTarget
+      ? MARKDOWN_BLOCK_START.test(renderedContent.trimStart())
+        ? `${replyTarget}\n\n`
+        : `${replyTarget} `
+      : "";
+    body = `${replyPrefix}${renderedContent}`;
+  }
+
+  if (!comment.is_deleted) {
+    body += `\n\n${renderReactionBar(commentReactions(comment))}`;
+  }
+
+  let block = `${header}\n\n${body}`;
+  let count = 1;
+
+  const children = (comment.children ?? [])
+    .map((child) =>
+      renderCommentTree(
+        child,
+        depth + 1,
+        false,
+        emojis,
+        seen,
+        comment.author?.username,
+      ),
+    )
+    .filter((result) => result.markdown);
+
+  for (const child of children) {
+    count += child.count;
+  }
+
+  if (children.length > 0) {
+    const childrenMarkdown = children
+      .map((child) => child.markdown)
+      .join("\n\n");
+    block += `\n\n${
+      depth < MAX_VISIBLE_LEVELS - 1
+        ? quoteBlock(childrenMarkdown)
+        : childrenMarkdown
+    }`;
+  }
+
+  return { markdown: block, count };
+}
+
+function buildCommentsMarkdown(
+  items: CommentItem[],
+  pinned: CommentItem[],
+  emojis: Emoji[],
+  postUrl: string,
+): string {
+  const attribution = `内容来自 2Libra 用户，版权归原作者所有。原文链接：[在 2Libra 查看](${postUrl})`;
+  const seen = new Set<string>();
+  const sections: string[] = [];
+  let total = 0;
+
+  for (const comment of pinned) {
+    const result = renderCommentTree(comment, 0, true, emojis, seen);
+    if (result.markdown) {
+      sections.push(result.markdown);
+      total += result.count;
+    }
+  }
+
+  for (const comment of items) {
+    const result = renderCommentTree(comment, 0, false, emojis, seen);
+    if (result.markdown) {
+      sections.push(result.markdown);
+      total += result.count;
+    }
+  }
+
+  if (total === 0) {
+    return `_暂无评论_\n\n---\n\n${attribution}`;
+  }
+
+  return `**共 ${total} 条评论**\n\n${sections.join("\n\n---\n\n")}\n\n---\n\n${attribution}`;
+}
+
+function buildCommentsPlainText(flattened: FlattenedComment[]): string {
+  return flattened
+    .map(({ comment, depth, isPinned }) => {
+      const header = `${isPinned ? "[置顶] " : ""}${commentDepthPrefix(depth)}${commentFloorLabel(comment)} ${authorLabel(comment.author, true)}`;
+      const content = comment.is_deleted
+        ? "该评论已删除"
+        : comment.content?.trim() || "（空评论）";
+      return `${header}\n${content}`;
+    })
+    .join("\n\n");
+}
+
+export function CommentListView({
+  shortId,
+  postUrl,
+  commentCount,
+}: CommentListProps) {
+  const [comments, setComments] = useState<CommentsState>({
+    items: [],
+    pinned: [],
+  });
+  const [emojis, setEmojis] = useState<Emoji[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string>();
+  const [reloadKey, setReloadKey] = useState(0);
+  const latestRequest = useRef(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadEmojis(controller.signal)
+      .then(setEmojis)
+      .catch(() => {
+        // 表情映射失败时保留原始短码
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const requestId = ++latestRequest.current;
+
+    setIsLoading(true);
+    setError(undefined);
+    setComments({ items: [], pinned: [] });
+
+    fetchAllReplies(shortId, controller.signal)
+      .then((result) => {
+        if (requestId !== latestRequest.current) return;
+        setComments(result);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted || requestId !== latestRequest.current) {
+          return;
+        }
+        setError(describeError(reason));
+      })
+      .finally(() => {
+        if (requestId === latestRequest.current) setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [shortId, reloadKey]);
+
+  const refresh = useCallback(() => {
+    setReloadKey((value) => value + 1);
+  }, []);
+
+  const flattened = useMemo(
+    () => flattenComments(comments.items, comments.pinned),
+    [comments.items, comments.pinned],
+  );
+
+  const markdown = useMemo(() => {
+    if (error) return `**评论加载失败**\n\n${error}`;
+    if (isLoading) return "_正在加载全部评论…_";
+    return buildCommentsMarkdown(
+      comments.items,
+      comments.pinned,
+      emojis,
+      postUrl,
+    );
+  }, [comments.items, comments.pinned, emojis, error, isLoading, postUrl]);
+
+  const navigationTitle =
+    typeof commentCount === "number" && commentCount > 0
+      ? `评论 (${commentCount})`
+      : "评论";
+
+  const plainText = useMemo(
+    () => buildCommentsPlainText(flattened),
+    [flattened],
+  );
+
+  return (
+    <Detail
+      isLoading={isLoading}
+      navigationTitle={navigationTitle}
+      markdown={markdown}
+      actions={
+        <ActionPanel>
+          {error ? (
+            <Action
+              title="重试"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={refresh}
+            />
+          ) : (
+            <Action
+              title="刷新"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={refresh}
+            />
+          )}
+          {flattened.length > 0 ? (
+            <Action.CopyToClipboard
+              title="复制全部评论"
+              content={plainText}
+              icon={Icon.CopyClipboard}
+            />
+          ) : null}
+          <Action.OpenInBrowser
+            title="在 2Libra 打开帖子"
+            url={postUrl}
+            icon={Icon.Globe}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}

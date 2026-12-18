@@ -1,0 +1,43 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rlibra",
+  "title": "Rlibra",
+  "description": "匿名只读浏览 2Libra 公开帖子与评论，支持列表、热门排序、详情和评论层级查看。",
+  "icon": "icon.png",
+  "author": "Aboceder",
+  "license": "MIT",
+  "keywords": [
+    "2libra",
+    "forum",
+    "posts",
+    "reader",
+    "anonymous"
+  ],
+  "commands": [
+    {
+      "name": "browse-posts",
+      "title": "Browse Posts",
+      "subtitle": "Rlibra",
+      "description": "浏览 2Libra 公开帖子列表并查看详情。",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.6.1",
+    "undici": "^7.16.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.2.14",
+    "eslint": "^10.8.0",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  }
+}
