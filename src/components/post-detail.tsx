@@ -3,13 +3,13 @@ import {
   ActionPanel,
   Detail,
   Icon,
-  Image,
   Keyboard,
   showToast,
   Toast,
 } from "@raycast/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { getCachedAvatar, loadCircularAvatars } from "../lib/avatars";
 import {
   type Emoji,
   type PostDetail as PostDetailData,
@@ -24,14 +24,17 @@ import { SITE_URL } from "../lib/constants";
 import { loadEmojis } from "../lib/emojis";
 import {
   accessGuardLabel,
-  authorLabel,
   authorRoleTag,
   formatRelativeTime,
   postPath,
   postTypeLabel,
   postUrl,
   PRO_ICON_URL,
+  renderAvatar,
+  renderAuthorMarkdown,
   renderReactionBar,
+  renderRewardBar,
+  renderTagRow,
   renderMarkdown,
 } from "../lib/format";
 import {
@@ -64,7 +67,11 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-function buildMarkdown(post: PostDetailData, emojis: Emoji[]): string {
+function buildMarkdown(
+  post: PostDetailData,
+  emojis: Emoji[],
+  avatarSources: Record<string, string>,
+): string {
   const title = post.title?.trim() || UI.common.untitled;
   const attribution = UI.post.attribution(postUrl(post));
 
@@ -80,11 +87,46 @@ function buildMarkdown(post: PostDetailData, emojis: Emoji[]): string {
 ${UI.post.accessDenied}${attribution}`;
   }
 
+  const roleTag = authorRoleTag(post.author?.role);
+  const showIdentity = !post.is_anonymous_author;
+  const author = renderAuthorMarkdown(post.author, {
+    includeLevel: showIdentity,
+    tags: showIdentity && roleTag ? [roleTag] : [],
+    showIcons: showIdentity,
+  });
+  const avatarUrl = post.author?.avatar_url;
+  const avatarSource = avatarUrl
+    ? (avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl))
+    : undefined;
+  const proSource =
+    avatarSources[PRO_ICON_URL] ?? getCachedAvatar(PRO_ICON_URL);
+  const avatar = renderAvatar(
+    post.author,
+    20,
+    avatarSource,
+    showIdentity,
+    proSource,
+  );
+  const metadataParts = [
+    formatRelativeTime(post.created_at),
+    UI.post.commentsCount(post.comment_count ?? 0),
+    UI.post.viewsCount(post.views ?? 0),
+  ];
+  if (post.node?.name) metadataParts.push(post.node.name);
+  if (post.type && post.type !== "normal" && post.type !== "default") {
+    metadataParts.push(postTypeLabel(post.type));
+  }
+  const header = `${avatar} ${author} ｜ ${metadataParts.join(" ｜ ")}`;
   const content = post.content?.trim();
   const body = content ? renderMarkdown(content, emojis) : UI.post.emptyContent;
   const reactionPills = renderReactionBar(post.reactions_summary);
-  const reactions = reactionPills ? `\n\n${reactionPills}` : "";
-  return `# ${title}\n\n${body}${reactions}${attribution}`;
+  const rewardBar = renderRewardBar(post.rewards, avatarSources);
+  const tagRow = renderTagRow((post.tags ?? []).map((tag) => tag.name));
+  const bottomRow = [reactionPills, rewardBar, tagRow]
+    .filter(Boolean)
+    .join(" ");
+  const bottom = bottomRow ? `\n\n${bottomRow}` : "";
+  return `# ${title}\n\n${header}\n\n${body}${bottom}${attribution}`;
 }
 
 export function PostDetailView({
@@ -94,6 +136,9 @@ export function PostDetailView({
 }: PostDetailViewProps) {
   const [post, setPost] = useState<PostDetailData>();
   const [emojis, setEmojis] = useState<Emoji[]>([]);
+  const [avatarSources, setAvatarSources] = useState<Record<string, string>>(
+    {},
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [reloadKey, setReloadKey] = useState(0);
@@ -135,6 +180,31 @@ export function PostDetailView({
     return () => controller.abort();
   }, [shortId, reloadKey]);
 
+  useEffect(() => {
+    const urls = [
+      post?.author?.avatar_url,
+      post?.author?.is_pro ? PRO_ICON_URL : undefined,
+      ...(post?.rewards ?? []).map((reward) => reward.user?.avatar_url),
+    ].filter((url): url is string => Boolean(url));
+    if (urls.length === 0) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    loadCircularAvatars(urls, controller.signal)
+      .then((loaded) => {
+        if (cancelled || Object.keys(loaded).length === 0) return;
+        setAvatarSources((previous) => ({ ...previous, ...loaded }));
+      })
+      .catch(() => {
+        // Keep the avatar fallback if image loading fails.
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [post?.author?.avatar_url, post?.author?.is_pro, post?.rewards]);
+
   const title =
     post?.title?.trim() || summary?.title?.trim() || UI.post.detailsTitle;
   const hasTitle = Boolean(post?.title?.trim() || summary?.title?.trim());
@@ -143,11 +213,6 @@ export function PostDetailView({
   const postAuthorId = post?.author?.id ?? summary?.author?.id;
   const commentsBlocked = Boolean(
     post?.access_guard && post.access_guard.passed === false,
-  );
-  const roleTag = authorRoleTag(post?.author?.role);
-  const authorBadges = post?.author?.equipped_badges ?? [];
-  const hasAuthorIdentity = Boolean(
-    post?.author?.is_pro || authorBadges.length > 0 || roleTag,
   );
   const basePost = post ?? summary;
   const path = basePost ? postPath(basePost) : "";
@@ -195,106 +260,8 @@ export function PostDetailView({
   const markdown = useMemo(() => {
     if (error) return UI.post.loadFailed(error);
     if (!post) return UI.post.loading;
-    return buildMarkdown(post, emojis);
-  }, [emojis, error, post]);
-
-  const metadata = post ? (
-    <Detail.Metadata>
-      <Detail.Metadata.Label
-        title={UI.post.metadataAuthor}
-        text={authorLabel(post.author, true)}
-        icon={
-          post.author?.avatar_url
-            ? {
-                source: post.author.avatar_url,
-                mask: Image.Mask.Circle,
-                fallback: Icon.Person,
-              }
-            : post.author
-              ? Icon.Person
-              : Icon.EyeDisabled
-        }
-      />
-      {hasAuthorIdentity ? (
-        <Detail.Metadata.TagList title={UI.post.metadataIdentity}>
-          {post.author?.is_pro ? (
-            <Detail.Metadata.TagList.Item
-              icon={{
-                source: PRO_ICON_URL,
-                fallback: Icon.Star,
-              }}
-            />
-          ) : null}
-          {authorBadges.map((equipped, index) => {
-            const badge = equipped.badge;
-            const iconUrl = badge?.icon_url ?? badge?.icon_url_large;
-            if (!iconUrl) return null;
-
-            return (
-              <Detail.Metadata.TagList.Item
-                key={equipped.id ?? `${badge?.code ?? "badge"}-${index}`}
-                icon={{
-                  source: iconUrl,
-                  fallback: Icon.Star,
-                }}
-                text={badge?.name}
-              />
-            );
-          })}
-          {roleTag ? <Detail.Metadata.TagList.Item text={roleTag} /> : null}
-        </Detail.Metadata.TagList>
-      ) : null}
-      <Detail.Metadata.Label
-        title={UI.post.metadataNode}
-        text={
-          post.node
-            ? `${post.node.name} (${post.node.slug})`
-            : UI.common.unknownNode
-        }
-        icon={Icon.Globe}
-      />
-      {post.tags?.length ? (
-        <Detail.Metadata.Label
-          title={UI.post.metadataTags}
-          text={post.tags.map((tag) => tag.name).join(UI.post.tagSeparator)}
-          icon={Icon.Tag}
-        />
-      ) : null}
-      <Detail.Metadata.Label
-        title={UI.post.metadataPublished}
-        text={formatRelativeTime(post.created_at)}
-        icon={Icon.Clock}
-      />
-      <Detail.Metadata.Label
-        title={UI.post.metadataViewsComments}
-        text={`${post.views ?? 0} / ${post.comment_count ?? 0}`}
-        icon={Icon.Eye}
-      />
-      <Detail.Metadata.Label
-        title={UI.post.metadataType}
-        text={postTypeLabel(post.type)}
-        icon={Icon.Document}
-      />
-      {post.access_guard && post.access_guard.passed === false ? (
-        <Detail.Metadata.Label
-          title={UI.post.metadataAccessRestriction}
-          text={accessGuardLabel(post.access_guard)}
-          icon={Icon.XMarkCircle}
-        />
-      ) : null}
-      {existingReward ? (
-        <Detail.Metadata.Label
-          title={UI.post.metadataMyReward}
-          text={
-            existingReward.amount !== undefined
-              ? UI.common.coins(existingReward.amount)
-              : UI.post.rewarded
-          }
-          icon={Icon.Gift}
-        />
-      ) : null}
-    </Detail.Metadata>
-  ) : undefined;
+    return buildMarkdown(post, emojis, avatarSources);
+  }, [avatarSources, emojis, error, post]);
 
   const refresh = () => setReloadKey((value) => value + 1);
 
@@ -406,7 +373,6 @@ export function PostDetailView({
       isLoading={isLoading}
       navigationTitle={title}
       markdown={markdown}
-      metadata={metadata}
       actions={
         <ActionPanel>
           {error ? (

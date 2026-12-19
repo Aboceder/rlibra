@@ -171,6 +171,7 @@ export function formatRelativeTime(
 
 export function postTypeLabel(type: string | undefined): string {
   switch (type) {
+    case "default":
     case "normal":
       return UI.format.postTypeNormal;
     case "anonymous":
@@ -461,8 +462,8 @@ function capsuleWidth(label: string, fontSize: number): number {
 }
 
 function renderProName(username: string, color: string): string {
-  const fontSize = 13;
-  const fontWeight = 700;
+  const fontSize = 14;
+  const fontWeight = 600;
   const width = Math.max(
     1,
     Math.ceil(measureTextWidth(username, fontSize) + 8),
@@ -498,6 +499,43 @@ export function renderCapsulePill(
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${background}<text x="${width / 2}" y="${height - 5.5}" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Apple Color Emoji','Segoe UI Emoji',sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" fill="${textColor}">${escapeHtml(label)}</text></svg>`;
   const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
   return `<img src="${source}" width="${width}" height="${height}" alt="${escapeHtml(label)}" align="${align}" style="width:${width}px;height:${height}px;object-fit:contain;${floatStyle}" />`;
+}
+
+const TRANSPARENT_IMAGE = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>').toString("base64")}`;
+
+export function renderTagRow(tags: string[]): string {
+  const labels = tags
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+    .map((tag) => (tag.startsWith("#") ? tag : `#${tag}`));
+  if (labels.length === 0) return "";
+
+  const fontSize = 11;
+  const height = 20;
+  const gap = 6;
+  const backgroundColor =
+    environment.appearance === "dark" ? "#3B3B42" : "#ECECF2";
+  const textColor = environment.appearance === "dark" ? "#E2E2EA" : "#55555F";
+  const widths = labels.map((label) =>
+    Math.ceil(measureTextWidth(label, fontSize) + 16),
+  );
+  const totalWidth =
+    widths.reduce((sum, width) => sum + width, 0) +
+    gap * Math.max(0, labels.length - 1);
+  let x = 0;
+  const pills = labels
+    .map((label, index) => {
+      const width = widths[index];
+      const pill = `<rect x="${x}" y="0" width="${width}" height="${height}" rx="${height / 2}" fill="${backgroundColor}"/><text x="${x + width / 2}" y="14.5" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="${fontSize}" font-weight="500" fill="${textColor}">${escapeHtml(label)}</text>`;
+      x += width + gap;
+      return pill;
+    })
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${height}" viewBox="0 0 ${totalWidth} ${height}">${pills}</svg>`;
+  const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  const tagImage = `<img src="${source}" width="${totalWidth}" height="${height}" alt="${escapeHtml(labels.join(" "))}" title="${escapeHtml(labels.join(" "))}" align="right" style="float:right;width:${totalWidth}px;height:${height}px;object-fit:contain;" />`;
+  const spacer = `<img src="${TRANSPARENT_IMAGE}" width="1" height="${height}" alt="" align="absmiddle" style="width:1px;height:${height}px;opacity:0;" />`;
+  return `${tagImage}${spacer}`;
 }
 
 export function renderAuthorMarkdown(

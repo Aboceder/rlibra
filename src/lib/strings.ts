@@ -94,6 +94,8 @@ export const UI = {
     metadataMyReward: "我的打赏",
     tagSeparator: "、",
     rewarded: "已打赏",
+    commentsCount: (count: number) => `${count} 条回复`,
+    viewsCount: (count: number) => `${count} 次浏览`,
     viewComments: (count?: number) =>
       count && count > 0 ? `查看评论 (${count})` : "查看评论",
     reward: "打赏",
