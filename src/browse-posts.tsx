@@ -1,6 +1,7 @@
 import {
   Action,
   ActionPanel,
+  Color,
   Icon,
   Image,
   Keyboard,
@@ -22,6 +23,7 @@ import {
 } from "./lib/api";
 import { SITE_URL } from "./lib/constants";
 import { authorLabel, postUrl } from "./lib/format";
+import { type AuthState, useAuth } from "./lib/use-auth";
 
 type Feed = "latest" | "hot-24h" | "hot-7d";
 
@@ -79,6 +81,7 @@ function postIcon(post: PostSummary) {
 }
 
 export default function BrowsePostsCommand() {
+  const auth = useAuth();
   const [feed, setFeed] = useState<Feed>("latest");
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -288,7 +291,13 @@ export default function BrowsePostsCommand() {
       onSearchTextChange={setSearchText}
       selectedItemId={selectedItemId}
       onSelectionChange={handleSelectionChange}
-      navigationTitle={isFeedMode ? "2Libra 帖子" : "2Libra 搜索"}
+      navigationTitle={
+        auth.user
+          ? auth.user.username
+          : isFeedMode
+            ? "2Libra 帖子"
+            : "2Libra 搜索"
+      }
       searchBarPlaceholder="搜索全站帖子（至少 2 个字符）…"
       searchBarAccessory={
         isFeedMode ? (
@@ -343,6 +352,7 @@ export default function BrowsePostsCommand() {
                 icon={Icon.Info}
                 target={<AboutView />}
               />
+              <AccountSection auth={auth} />
             </ActionPanel>
           }
         />
@@ -368,6 +378,7 @@ export default function BrowsePostsCommand() {
                 icon={Icon.Info}
                 target={<AboutView />}
               />
+              <AccountSection auth={auth} />
             </ActionPanel>
           }
         />
@@ -406,6 +417,7 @@ export default function BrowsePostsCommand() {
                   hasMore={hasMore}
                   onLoadMore={loadMore}
                   onRefresh={refresh}
+                  auth={auth}
                 />
               }
             />
@@ -429,11 +441,13 @@ function PostActions({
   hasMore,
   onLoadMore,
   onRefresh,
+  auth,
 }: {
   post: PostSummary;
   hasMore: boolean;
   onLoadMore: () => void;
   onRefresh: () => void;
+  auth: AuthState;
 }) {
   const url = postUrl(post);
 
@@ -472,6 +486,43 @@ function PostActions({
         />
         <Action.Push title="关于" icon={Icon.Info} target={<AboutView />} />
       </ActionPanel.Section>
+      <AccountSection auth={auth} />
     </ActionPanel>
+  );
+}
+
+function AccountSection({ auth }: { auth: AuthState }) {
+  const isChecking = auth.isChecking && !auth.user;
+
+  return (
+    <ActionPanel.Section title="账号">
+      {auth.user ? (
+        <>
+          <Action.OpenInBrowser
+            title={`@${auth.user.username}`}
+            url={`${SITE_URL}/user/${encodeURIComponent(auth.user.username)}/about`}
+            icon={Icon.Person}
+          />
+          <Action
+            title="退出登录"
+            icon={{ source: Icon.Logout, tintColor: Color.Red }}
+            style={Action.Style.Destructive}
+            onAction={auth.logout}
+          />
+        </>
+      ) : (
+        <Action
+          title={
+            auth.isLoggingIn
+              ? "等待 2Libra 授权…"
+              : isChecking
+                ? "正在检查登录状态…"
+                : "登录 2Libra"
+          }
+          icon={isChecking ? Icon.Clock : Icon.Key}
+          onAction={auth.login}
+        />
+      )}
+    </ActionPanel.Section>
   );
 }

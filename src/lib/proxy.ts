@@ -1,16 +1,9 @@
 import { execFileSync } from "node:child_process";
 
-import { fetch as undiciFetch, ProxyAgent } from "undici";
+import { ProxyAgent } from "undici";
 
 const PROXY_DETECT_TIMEOUT_MS = 1_000;
 const PROXY_CACHE_TTL_MS = 60_000;
-const REQUEST_TIMEOUT_MS = 10_000;
-
-export interface ProxyResponse {
-  status: number;
-  contentType: string;
-  body: string;
-}
 
 let cachedProxy:
   | {
@@ -141,65 +134,11 @@ export function detectProxyUrl(): string | undefined {
   return value;
 }
 
-function getProxyAgent(proxyUrl: string): ProxyAgent {
+export function getProxyAgent(proxyUrl: string): ProxyAgent {
   let agent = proxyAgents.get(proxyUrl);
   if (!agent) {
     agent = new ProxyAgent(proxyUrl);
     proxyAgents.set(proxyUrl, agent);
   }
   return agent;
-}
-
-export async function requestViaProxy(
-  url: string,
-  proxyUrl: string,
-  signal?: AbortSignal,
-): Promise<ProxyResponse> {
-  const controller = new AbortController();
-  let timedOut = false;
-
-  const timeout = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, REQUEST_TIMEOUT_MS);
-
-  const onAbort = () => controller.abort();
-  if (signal) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener("abort", onAbort, { once: true });
-  }
-
-  try {
-    const response = await undiciFetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "ThreadReader/1.0",
-      },
-      dispatcher: getProxyAgent(proxyUrl),
-      signal: controller.signal,
-    });
-    const body = await response.text();
-
-    return {
-      status: response.status,
-      contentType: response.headers.get("content-type") ?? "",
-      body,
-    };
-  } catch (error) {
-    if (signal?.aborted) {
-      const abortError = new Error("请求已取消");
-      abortError.name = "AbortError";
-      throw abortError;
-    }
-    if (timedOut) {
-      const timeoutError = new Error("请求超时");
-      timeoutError.name = "TimeoutError";
-      throw timeoutError;
-    }
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-    signal?.removeEventListener("abort", onAbort);
-  }
 }

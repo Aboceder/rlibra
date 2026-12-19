@@ -1,12 +1,12 @@
 # Rlibra
 
-一个匿名只读的 2Libra Raycast 扩展：浏览最新 / 热门帖子，查看帖子详情和评论，不需要登录、OAuth 或 API Key。
+一个浏览 2Libra 的 Raycast 扩展：支持匿名浏览最新 / 热门帖子、搜索、帖子详情与层级评论，也可选择登录 2Libra 获取账号身份和个性化读取体验。
 
 ## 功能
 
 - 最新帖子、24 小时热门、7 天热门切换
 - 帖子列表分页加载
-- 全站帖子搜索（500ms 防抖，匿名限流 5 次/分）
+- 全站帖子搜索（500ms 防抖；匿名限流 5 次/分，登录后 20 次/分）
 - 帖子详情 Markdown 渲染
 - 评论列表、嵌套回复展开与评论详情侧栏
 - 作者 PRO 图标、佩戴徽章与 Guardian / Admin / OP 身份标识
@@ -14,6 +14,9 @@
 - 评论分页加载
 - 使用 `GET /api/v1/emojis` 映射渲染正文中的 `:code:` 表情短码
 - 访问限制帖子展示访问墙，不误用空正文判断
+- 可选 2Libra 账号登录：公开客户端 + PKCE、无服务端、无 `client_secret`
+- 登录后调用 `GET /api/v1/me` 校验令牌并展示当前账号
+- 自动刷新与单飞刷新，持久化轮换后的 `refresh_token`
 - 打开 2Libra 原文、复制链接、刷新
 
 ## 使用的接口
@@ -24,8 +27,26 @@
 - `GET /api/v1/topics/:short_id`
 - `GET /api/v1/topics/:short_id/replies`
 - `GET /api/v1/emojis`
+- `POST /api/oauth/token`（登录、刷新）
+- `GET /api/v1/me`（登录后连通性验证）
 
-所有接口均匿名调用。响应按 `{ c, m, d, t }` 信封解析，并严格使用文档中的 `posts`、`short_id`、`node.slug`、`access_guard` 等字段名。
+未登录时所有读取端点均匿名调用；登录后读取端点会携带 Bearer Token 以获得个性化字段与更高配额。所有响应按 `{ c, m, d, t }` 信封解析，并严格使用文档中的 `posts`、`short_id`、`node.slug`、`access_guard` 等字段名。
+
+## OAuth 登录
+
+- 客户端形态：无服务端公开客户端，仅使用 `client_id` + `code_verifier`，不包含 `client_secret`。
+- 回调地址：`http://127.0.0.1:17654/oauth/callback`；端口被占用时按 2Libra 回环 URI 规则回退到本机临时端口，授权与换 Token 始终使用同一个 `redirect_uri`。
+- 请求 scope：`profile read`。
+- 授权码与刷新响应都从 `{ c, m, d, t }` 的 `d` 中读取；不依赖 top-level `access_token`。
+- 令牌由 Raycast `OAuth.PKCEClient` 安全存储，不写入源码、日志或明文文件。
+- 并发刷新使用 single-flight；每次刷新后用响应中的新值覆盖 `refresh_token`。刷新返回 400/401 时清除本地令牌并要求重新登录。
+
+### 验证 refresh 轮换
+
+1. 在 Raycast 中点击「登录 2Libra」并完成浏览器授权，确认操作面板显示 `@username`。
+2. 等待 access token 自然过期（3600 秒），或在仅本地测试构建中把 `expiresIn` 临时改为几秒后等待过期，再触发一次帖子刷新。
+3. 确认触发一次 `POST /api/oauth/token`（`grant_type=refresh_token`）后，`GET /api/v1/me` 或帖子请求成功。
+4. 在受控调试环境中只比较新旧 `refresh_token` 是否不同、`updatedAt` 是否更新，并确认重启扩展后仍可访问；不要输出令牌值或写入日志。
 
 ## 合规说明
 
@@ -34,8 +55,8 @@
 ## 开发
 
 ```bash
-npm install
-npm run dev
-npm run build
-npm run lint
+pnpm install
+pnpm run dev
+pnpm run build
+pnpm run lint
 ```

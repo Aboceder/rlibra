@@ -58,7 +58,7 @@ function buildMarkdown(post: PostDetailData, emojis: Emoji[]): string {
 
 > ${accessGuardLabel(post.access_guard)}
 
-当前为匿名只读模式，无法绕过该访问限制。${attribution}`;
+当前访问状态不满足该限制，无法绕过。${attribution}`;
   }
 
   const content = post.content?.trim();

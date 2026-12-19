@@ -1,7 +1,7 @@
 import { Cache } from "@raycast/api";
-import { fetch as undiciFetch, ProxyAgent } from "undici";
+import { fetch as undiciFetch } from "undici";
 
-import { detectProxyUrl } from "./proxy";
+import { detectProxyUrl, getProxyAgent } from "./proxy";
 
 const AVATAR_SIZE = 20;
 const FETCH_SIZE = 40;
@@ -12,19 +12,9 @@ const R2_HOST = "r2.2libra.com";
 
 const cache = new Cache({ namespace: "rlibra-avatars" });
 const memory = new Map<string, string>();
-const proxyAgents = new Map<string, ProxyAgent>();
 
 function cacheKey(url: string): string {
   return Buffer.from(url).toString("base64url");
-}
-
-function getProxyAgent(proxyUrl: string): ProxyAgent {
-  let agent = proxyAgents.get(proxyUrl);
-  if (!agent) {
-    agent = new ProxyAgent(proxyUrl);
-    proxyAgents.set(proxyUrl, agent);
-  }
-  return agent;
 }
 
 function resizedAvatarUrl(url: string): string | undefined {
