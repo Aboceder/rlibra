@@ -2,7 +2,6 @@ import {
   Action,
   ActionPanel,
   Detail,
-  environment,
   Icon,
   Keyboard,
   showToast,
@@ -100,7 +99,7 @@ function topLevelFloor(floorPath: string): string {
 function renderFloorLabel(floorPath: string): string {
   return renderCapsulePill(`${topLevelFloor(floorPath)}楼`, {
     align: "right",
-    textColor: environment.appearance === "dark" ? "#ffffff" : "#000000",
+    textColor: "#F98B4B",
     fontSize: 13,
     fontWeight: 400,
     transparent: true,
