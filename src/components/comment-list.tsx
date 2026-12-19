@@ -1,4 +1,12 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  Icon,
+  Keyboard,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -24,6 +32,7 @@ import {
 } from "../lib/format";
 import type { AuthState } from "../lib/use-auth";
 import { CommentInteractionsView } from "./comment-interactions";
+import { FullscreenLoadingView } from "./fullscreen-loading";
 
 const PAGE_LIMIT = 100;
 const MAX_VISIBLE_LEVELS = 3;
@@ -313,6 +322,11 @@ export function CommentListView({
   const [error, setError] = useState<string>();
   const [reloadKey, setReloadKey] = useState(0);
   const latestRequest = useRef(0);
+  const commentsRef = useRef(comments);
+
+  useEffect(() => {
+    commentsRef.current = comments;
+  }, [comments]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -330,7 +344,6 @@ export function CommentListView({
 
     setIsLoading(true);
     setError(undefined);
-    setComments({ items: [], pinned: [] });
 
     fetchAllReplies(shortId, controller.signal)
       .then((result) => {
@@ -341,7 +354,19 @@ export function CommentListView({
         if (controller.signal.aborted || requestId !== latestRequest.current) {
           return;
         }
-        setError(describeError(reason));
+        const message = describeError(reason);
+        const hasExistingComments =
+          commentsRef.current.items.length > 0 ||
+          commentsRef.current.pinned.length > 0;
+        if (hasExistingComments) {
+          void showToast({
+            style: Toast.Style.Failure,
+            title: "评论刷新失败",
+            message,
+          });
+          return;
+        }
+        setError(message);
       })
       .finally(() => {
         if (requestId === latestRequest.current) setIsLoading(false);
@@ -397,7 +422,6 @@ export function CommentListView({
 
   const markdown = useMemo(() => {
     if (error) return `**评论加载失败**\n\n${error}`;
-    if (isLoading) return "_正在加载全部评论…_";
     return buildCommentsMarkdown(
       comments.items,
       comments.pinned,
@@ -411,7 +435,6 @@ export function CommentListView({
     comments.pinned,
     emojis,
     error,
-    isLoading,
     postAuthorId,
     postUrl,
     resolvedAvatarSources,
@@ -426,6 +449,15 @@ export function CommentListView({
     () => buildCommentsPlainText(flattened, postAuthorId),
     [flattened, postAuthorId],
   );
+
+  if (isLoading && flattened.length === 0) {
+    return (
+      <FullscreenLoadingView
+        navigationTitle={navigationTitle}
+        title="正在加载全部评论…"
+      />
+    );
+  }
 
   return (
     <Detail

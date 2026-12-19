@@ -46,6 +46,7 @@ import { findRewardByUser } from "../lib/rewards";
 import type { AuthState } from "../lib/use-auth";
 import { AboutView } from "./about";
 import { CommentListView } from "./comment-list";
+import { FullscreenLoadingView } from "./fullscreen-loading";
 import { confirmReactionAction, ReactionActions } from "./reaction-actions";
 import { RewardForm } from "./reward-form";
 
@@ -384,6 +385,15 @@ export function PostDetailView({
       actionLock.current = false;
     }
   };
+
+  if (isLoading && !post && !error) {
+    return (
+      <FullscreenLoadingView
+        navigationTitle={title}
+        title="正在加载帖子详情…"
+      />
+    );
+  }
 
   return (
     <Detail
