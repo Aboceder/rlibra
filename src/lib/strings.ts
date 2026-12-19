@@ -14,8 +14,6 @@ export const UI = {
     image: "[图片]",
     emptyComment: "（空评论）",
     deletedComment: "该评论已删除",
-    unknownFloor: "楼层未知",
-    floor: (floor: number) => `${floor}楼`,
     coins: (amount: number) => `${amount} 金币`,
     retry: "重试",
     refresh: "刷新",
@@ -124,7 +122,7 @@ export const UI = {
     submenu: "表态",
     activeTitle: (emoji: string) => `${emoji}（已表态，再次选择将取消）`,
     inactiveTitle: (emoji: string, coins: number, authorReward: number) =>
-      `${emoji}（消耗 ${coins} 金币${authorReward > 0 ? `，作者 +${authorReward} 金币` : ""}）`,
+      `${emoji}（-${coins} 金币${authorReward > 0 ? `，作者 +${authorReward} 金币` : ""}）`,
     activeFallback: (emoji: string) => `${emoji}（已表态）`,
     adding: "正在表态",
     added: (emoji: string) => `已表态 ${emoji}`,

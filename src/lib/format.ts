@@ -229,18 +229,8 @@ export function commentReactions(comment: CommentItem) {
   return comment.reactions_summary ?? comment.reactions ?? [];
 }
 
-export function commentFloorLabel(comment: CommentItem): string {
-  const floor = comment.floor ?? comment.flat_floor;
-  return typeof floor === "number"
-    ? UI.common.floor(floor)
-    : UI.common.unknownFloor;
-}
-
-export function commentDepthPrefix(depth: number): string {
-  if (depth <= 0) return "";
-  const capped = Math.min(depth, 4);
-  const extra = depth > capped ? `+${depth - capped} ` : "";
-  return `${"↳ ".repeat(capped)}${extra}`;
+export function commentFloorLabel(floorPath: string | undefined): string {
+  return floorPath ? `#${floorPath}` : "#?";
 }
 
 export function commentPreview(comment: CommentItem): string {

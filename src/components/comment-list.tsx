@@ -19,7 +19,6 @@ import { getCachedAvatar, loadCircularAvatars } from "../lib/avatars";
 import { loadEmojis } from "../lib/emojis";
 import {
   authorLabel,
-  commentDepthPrefix,
   commentFloorLabel,
   commentReactions,
   commentRoleTags,
@@ -54,7 +53,12 @@ interface CommentListProps {
 export interface FlattenedComment {
   comment: CommentItem;
   depth: number;
+  floorPath: string;
   isPinned: boolean;
+}
+
+interface CommentDisplayNode extends FlattenedComment {
+  children: CommentDisplayNode[];
 }
 
 interface CommentsState {
@@ -62,25 +66,171 @@ interface CommentsState {
   pinned: CommentItem[];
 }
 
+interface OrderedComment {
+  comment: CommentItem;
+  order: number;
+}
+
+interface RootComment extends OrderedComment {
+  isPinned: boolean;
+}
+
+function positiveFloor(value: number | null | undefined): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1
+    ? value
+    : undefined;
+}
+
+function commentFloorNumber(comment: CommentItem): number | undefined {
+  return positiveFloor(comment.floor) ?? positiveFloor(comment.flat_floor);
+}
+
+function commentTimestamp(comment: CommentItem): number {
+  const timestamp = Date.parse(comment.created_at);
+  return Number.isNaN(timestamp) ? Number.POSITIVE_INFINITY : timestamp;
+}
+
+function compareChildComments(a: OrderedComment, b: OrderedComment): number {
+  const aFloor =
+    positiveFloor(a.comment.flat_floor) ?? positiveFloor(a.comment.floor);
+  const bFloor =
+    positiveFloor(b.comment.flat_floor) ?? positiveFloor(b.comment.floor);
+  if (aFloor !== undefined || bFloor !== undefined) {
+    if (aFloor === undefined) return 1;
+    if (bFloor === undefined) return -1;
+    if (aFloor !== bFloor) return aFloor - bFloor;
+  }
+
+  const aTimestamp = commentTimestamp(a.comment);
+  const bTimestamp = commentTimestamp(b.comment);
+  if (aTimestamp !== bTimestamp) return aTimestamp - bTimestamp;
+  return a.order - b.order;
+}
+
+function compareRootComments(a: RootComment, b: RootComment): number {
+  if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+
+  const aFloor = commentFloorNumber(a.comment);
+  const bFloor = commentFloorNumber(b.comment);
+  if (aFloor !== undefined || bFloor !== undefined) {
+    if (aFloor === undefined) return 1;
+    if (bFloor === undefined) return -1;
+    if (aFloor !== bFloor) return aFloor - bFloor;
+  }
+
+  const aTimestamp = commentTimestamp(a.comment);
+  const bTimestamp = commentTimestamp(b.comment);
+  if (aTimestamp !== bTimestamp) return aTimestamp - bTimestamp;
+  return a.order - b.order;
+}
+
+function buildCommentDisplayTree(
+  items: CommentItem[],
+  pinned: CommentItem[],
+): CommentDisplayNode[] {
+  const rootEntries: RootComment[] = [];
+  const rootIds = new Set<string>();
+
+  const addRoots = (comments: CommentItem[], isPinned: boolean) => {
+    comments.forEach((comment, order) => {
+      if (!comment?.id || rootIds.has(comment.id)) return;
+      rootIds.add(comment.id);
+      rootEntries.push({ comment, isPinned, order });
+    });
+  };
+
+  addRoots(pinned, true);
+  addRoots(items, false);
+  rootEntries.sort(compareRootComments);
+
+  const usedRootNumbers = new Set<number>();
+  for (const { comment } of rootEntries) {
+    const floorNumber = commentFloorNumber(comment);
+    if (floorNumber !== undefined) usedRootNumbers.add(floorNumber);
+  }
+
+  let fallbackRootNumber = 1;
+  const nextFallbackRootNumber = (): number => {
+    while (usedRootNumbers.has(fallbackRootNumber)) {
+      fallbackRootNumber += 1;
+    }
+    const number = fallbackRootNumber;
+    usedRootNumbers.add(number);
+    fallbackRootNumber += 1;
+    return number;
+  };
+
+  const seen = new Set<string>();
+
+  const buildNode = (
+    comment: CommentItem,
+    depth: number,
+    floorPath: string,
+    isPinned: boolean,
+  ): CommentDisplayNode | undefined => {
+    if (!comment?.id || seen.has(comment.id)) return undefined;
+    seen.add(comment.id);
+
+    const node: CommentDisplayNode = {
+      comment,
+      depth,
+      floorPath,
+      isPinned,
+      children: [],
+    };
+
+    const children = (comment.children ?? [])
+      .map((child, order) => ({ comment: child, order }))
+      .filter(({ comment: child }) => Boolean(child?.id))
+      .sort(compareChildComments);
+
+    for (const { comment: child } of children) {
+      const childPath = `${floorPath}.${node.children.length + 1}`;
+      const childNode = buildNode(child, depth + 1, childPath, false);
+      if (childNode) node.children.push(childNode);
+    }
+
+    return node;
+  };
+
+  const roots: CommentDisplayNode[] = [];
+  for (const entry of rootEntries) {
+    const floorNumber =
+      commentFloorNumber(entry.comment) ?? nextFallbackRootNumber();
+    const node = buildNode(
+      entry.comment,
+      0,
+      String(floorNumber),
+      entry.isPinned,
+    );
+    if (node) roots.push(node);
+  }
+
+  return roots;
+}
+
+function flattenDisplayTree(nodes: CommentDisplayNode[]): FlattenedComment[] {
+  const result: FlattenedComment[] = [];
+
+  const walk = (node: CommentDisplayNode) => {
+    result.push({
+      comment: node.comment,
+      depth: node.depth,
+      floorPath: node.floorPath,
+      isPinned: node.isPinned,
+    });
+    for (const child of node.children) walk(child);
+  };
+
+  for (const node of nodes) walk(node);
+  return result;
+}
+
 function flattenComments(
   items: CommentItem[],
   pinned: CommentItem[],
 ): FlattenedComment[] {
-  const result: FlattenedComment[] = [];
-  const seen = new Set<string>();
-
-  const walk = (comment: CommentItem, depth: number, isPinned: boolean) => {
-    if (!comment?.id || seen.has(comment.id)) return;
-    seen.add(comment.id);
-    result.push({ comment, depth, isPinned });
-    for (const child of comment.children ?? []) {
-      walk(child, depth + 1, isPinned);
-    }
-  };
-
-  for (const comment of pinned) walk(comment, 0, true);
-  for (const comment of items) walk(comment, 0, false);
-  return result;
+  return flattenDisplayTree(buildCommentDisplayTree(items, pinned));
 }
 
 function mergeComments(
@@ -144,19 +294,13 @@ function quoteBlock(markdown: string): string {
 }
 
 function renderCommentTree(
-  comment: CommentItem,
-  depth: number,
-  isPinned: boolean,
+  node: CommentDisplayNode,
   emojis: Emoji[],
   avatarSources: Record<string, string>,
-  seen: Set<string>,
   postAuthorId?: string,
   parentAuthor?: string,
 ): { markdown: string; count: number } {
-  if (!comment?.id || seen.has(comment.id)) {
-    return { markdown: "", count: 0 };
-  }
-  seen.add(comment.id);
+  const { comment, depth, floorPath, isPinned } = node;
 
   const showIdentity = !comment.is_deleted && !comment.alias_id;
   const author = renderAuthorMarkdown(comment.author, {
@@ -164,7 +308,7 @@ function renderCommentTree(
     tags: commentRoleTags(comment, postAuthorId),
     showIcons: showIdentity,
   });
-  const floor = depth === 0 ? ` · ${commentFloorLabel(comment)}` : "";
+  const floor = ` · ${commentFloorLabel(floorPath)}`;
   const avatarUrl = comment.author?.avatar_url;
   const avatarSource = avatarUrl ? avatarSources[avatarUrl] : undefined;
   const header = `${renderAvatar(comment.author, 20, avatarSource)} ${isPinned ? "📌 " : ""}${author} _${formatDate(comment.created_at)}_${floor}`;
@@ -199,15 +343,12 @@ function renderCommentTree(
   let block = `${header}\n\n${body}`;
   let count = 1;
 
-  const children = (comment.children ?? [])
+  const children = node.children
     .map((child) =>
       renderCommentTree(
         child,
-        depth + 1,
-        false,
         emojis,
         avatarSources,
-        seen,
         postAuthorId,
         comment.author?.username,
       ),
@@ -233,44 +374,18 @@ function renderCommentTree(
 }
 
 function buildCommentsMarkdown(
-  items: CommentItem[],
-  pinned: CommentItem[],
+  roots: CommentDisplayNode[],
   emojis: Emoji[],
   avatarSources: Record<string, string>,
   postUrl: string,
   postAuthorId?: string,
 ): string {
   const attribution = UI.comments.attribution(postUrl);
-  const seen = new Set<string>();
   const sections: string[] = [];
   let total = 0;
 
-  for (const comment of pinned) {
-    const result = renderCommentTree(
-      comment,
-      0,
-      true,
-      emojis,
-      avatarSources,
-      seen,
-      postAuthorId,
-    );
-    if (result.markdown) {
-      sections.push(result.markdown);
-      total += result.count;
-    }
-  }
-
-  for (const comment of items) {
-    const result = renderCommentTree(
-      comment,
-      0,
-      false,
-      emojis,
-      avatarSources,
-      seen,
-      postAuthorId,
-    );
+  for (const root of roots) {
+    const result = renderCommentTree(root, emojis, avatarSources, postAuthorId);
     if (result.markdown) {
       sections.push(result.markdown);
       total += result.count;
@@ -289,10 +404,10 @@ function buildCommentsPlainText(
   postAuthorId?: string,
 ): string {
   return flattened
-    .map(({ comment, depth, isPinned }) => {
+    .map(({ comment, floorPath, isPinned }) => {
       const tags = commentRoleTags(comment, postAuthorId);
       const tagText = tags.length > 0 ? ` [${tags.join(" / ")}]` : "";
-      const header = `${isPinned ? UI.comments.pinnedPrefix : ""}${commentDepthPrefix(depth)}${commentFloorLabel(comment)} ${authorLabel(comment.author, true)}${tagText}`;
+      const header = `${isPinned ? UI.comments.pinnedPrefix : ""}${commentFloorLabel(floorPath)} ${authorLabel(comment.author, true)}${tagText}`;
       const content = comment.is_deleted
         ? UI.common.deletedComment
         : comment.content?.trim() || UI.common.emptyComment;
@@ -407,9 +522,14 @@ export function CommentListView({
     return flattenComments(result.items, result.pinned);
   }, [shortId]);
 
-  const flattened = useMemo(
-    () => flattenComments(comments.items, comments.pinned),
+  const displayComments = useMemo(
+    () => buildCommentDisplayTree(comments.items, comments.pinned),
     [comments.items, comments.pinned],
+  );
+
+  const flattened = useMemo(
+    () => flattenDisplayTree(displayComments),
+    [displayComments],
   );
 
   const resolvedAvatarSources = useMemo(() => {
@@ -424,16 +544,14 @@ export function CommentListView({
   const markdown = useMemo(() => {
     if (error) return UI.comments.loadFailed(error);
     return buildCommentsMarkdown(
-      comments.items,
-      comments.pinned,
+      displayComments,
       emojis,
       resolvedAvatarSources,
       postUrl,
       postAuthorId,
     );
   }, [
-    comments.items,
-    comments.pinned,
+    displayComments,
     emojis,
     error,
     postAuthorId,
