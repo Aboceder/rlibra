@@ -31,6 +31,23 @@ export interface EquippedBadge {
   status?: { text?: string; updated_at?: number } | null;
 }
 
+export interface RewardRecord {
+  id?: string;
+  user_id?: string;
+  user?: {
+    id?: string;
+    username?: string;
+    avatar_url?: string | null;
+  } | null;
+  type?: string;
+  amount?: number;
+  post_id?: string | null;
+  comment_id?: string | null;
+  rss_article_id?: string | null;
+  receiver_id?: string | null;
+  created_at?: string;
+}
+
 export interface PostAuthor {
   id: string;
   username: string;
@@ -45,6 +62,8 @@ export interface PostNode {
   id: string;
   slug: string;
   name: string;
+  main_emojis?: string[];
+  sub_emojis?: string[];
 }
 
 export interface PostTag {
@@ -80,6 +99,9 @@ export interface PostDetail extends PostSummary {
   access_guard?: AccessGuard | null;
   postscripts?: unknown[];
   reactions_summary?: CommentReaction[];
+  my_reactions?: ReactionChoice[];
+  rewards?: RewardRecord[];
+  is_anonymous_author?: boolean;
 }
 
 export interface PostsPage {
@@ -106,12 +128,16 @@ export interface CommentReaction {
   mine?: boolean;
 }
 
+export type ReactionChoice = string | CommentReaction;
+
 export interface CommentParent {
   id: string;
   content?: string;
   author?: CommentAuthor | null;
   floor?: number | null;
   flat_floor?: number | null;
+  located_floor?: number | null;
+  parent?: CommentParent | null;
   is_deleted?: boolean;
 }
 
@@ -125,6 +151,8 @@ export interface CommentItem {
   children?: CommentItem[] | null;
   floor?: number | null;
   flat_floor?: number | null;
+  located_floor?: number | null;
+  level?: number;
   is_deleted?: boolean;
   bookmark_count?: number;
   created_at: string;
@@ -132,6 +160,8 @@ export interface CommentItem {
   status?: string;
   reactions?: CommentReaction[];
   reactions_summary?: CommentReaction[];
+  my_reactions?: ReactionChoice[];
+  rewards?: RewardRecord[];
   my_bookmarked?: boolean;
   violation_pending?: boolean;
 }
@@ -161,18 +191,34 @@ type AuthMode = "none" | "optional" | "required";
 interface RequestOptions {
   signal?: AbortSignal;
   auth?: AuthMode;
+  method?: "GET" | "POST";
+  body?: unknown;
+  headers?: Record<string, string>;
 }
 
 async function fetchApi<T>(
   url: string,
   signal: AbortSignal | undefined,
   token?: string,
+  options: Pick<RequestOptions, "method" | "body" | "headers"> = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
+  let body: string | undefined;
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.body);
+  }
 
-  return requestHttp<T>(url, { method: "GET", headers, signal }, (response) =>
-    parseEnvelope<T>(response),
+  return requestHttp<T>(
+    url,
+    {
+      method: options.method ?? "GET",
+      headers,
+      body,
+      signal,
+    },
+    (response) => parseEnvelope<T>(response),
   );
 }
 
@@ -193,7 +239,7 @@ async function request<T>(
   }
 
   try {
-    return await fetchApi<T>(url, options.signal, token);
+    return await fetchApi<T>(url, options.signal, token, options);
   } catch (error) {
     if (options.signal?.aborted || isAbortError(error)) throw error;
     if (!token) throw error;
@@ -202,7 +248,7 @@ async function request<T>(
       const refreshedToken = await refreshAccessToken();
 
       try {
-        return await fetchApi<T>(url, options.signal, refreshedToken);
+        return await fetchApi<T>(url, options.signal, refreshedToken, options);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401) {
           await logout();
@@ -214,7 +260,7 @@ async function request<T>(
           retryError.code === "insufficient_scope" &&
           authMode === "optional"
         ) {
-          return fetchApi<T>(url, options.signal);
+          return fetchApi<T>(url, options.signal, undefined, options);
         }
         throw retryError;
       }
@@ -226,7 +272,7 @@ async function request<T>(
       error.code === "insufficient_scope" &&
       authMode === "optional"
     ) {
-      return fetchApi<T>(url, options.signal);
+      return fetchApi<T>(url, options.signal, undefined, options);
     }
 
     throw error;
@@ -341,6 +387,98 @@ export async function getEmojis(signal?: AbortSignal): Promise<Emoji[]> {
     throw new ApiError("表情映射响应格式不符合预期", 0);
   }
   return emojis;
+}
+
+export interface TopicReactionPayload {
+  emoji: string;
+  recUserId: string;
+  path: string;
+  postTitle: string;
+  nodeId: string;
+}
+
+export interface ReplyReactionPayload {
+  emoji: string;
+  recUserId: string;
+  path: string;
+  comment: string;
+  locatedFloor: number;
+  flatFloor?: number;
+  nodeId: string;
+}
+
+export type RewardPayload =
+  | {
+      type: "post";
+      amount: number;
+      post_id: string;
+      path?: string;
+    }
+  | {
+      type: "comment";
+      amount: number;
+      comment_id: string;
+      path?: string;
+    }
+  | {
+      type: "rss_article";
+      amount: number;
+      rss_article_id: string;
+      path?: string;
+    };
+
+export async function reactToTopic(
+  shortId: string,
+  payload: TopicReactionPayload,
+): Promise<unknown> {
+  return request<unknown>(`/topics/${encodeURIComponent(shortId)}/reaction`, {
+    method: "POST",
+    auth: "required",
+    body: payload,
+  });
+}
+
+export async function reactToReply(
+  replyId: string,
+  payload: ReplyReactionPayload,
+): Promise<unknown> {
+  return request<unknown>(`/replies/${encodeURIComponent(replyId)}/reaction`, {
+    method: "POST",
+    auth: "required",
+    body: payload,
+  });
+}
+
+export async function sendReward(
+  payload: RewardPayload,
+  idempotencyKey: string,
+): Promise<RewardRecord | null> {
+  return request<RewardRecord | null>("/rewards", {
+    method: "POST",
+    auth: "required",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: payload,
+  });
+}
+
+export async function getCoinBalance(signal?: AbortSignal): Promise<number> {
+  const result = await request<{ coins: number } | null>("/me/coins/balance", {
+    signal,
+    auth: "required",
+  });
+  if (!result || typeof result.coins !== "number") {
+    throw new ApiError("金币余额响应格式不符合预期", 0);
+  }
+  return result.coins;
+}
+
+export function describeActionError(error: unknown): string {
+  if (error instanceof AuthExpiredError) return "登录已过期，请重新登录";
+  if (error instanceof ApiError && error.code === "insufficient_scope") {
+    const scopes = error.requiredScope?.join("、");
+    return `${error.message}。请退出登录后重新登录${scopes ? `以授权 ${scopes}` : "以更新授权"}`;
+  }
+  return describeError(error);
 }
 
 export function describeError(error: unknown): string {

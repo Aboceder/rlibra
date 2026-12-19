@@ -8,14 +8,17 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   type Emoji,
   type PostDetail as PostDetailData,
   type PostSummary,
+  type RewardRecord,
+  describeActionError,
   describeError,
   getPost,
+  reactToTopic,
 } from "../lib/api";
 import { SITE_URL } from "../lib/constants";
 import { loadEmojis } from "../lib/emojis";
@@ -24,16 +27,30 @@ import {
   authorLabel,
   authorRoleTag,
   formatDate,
+  postPath,
   postTypeLabel,
   postUrl,
   PRO_ICON_URL,
   renderReactionBar,
   renderMarkdown,
 } from "../lib/format";
+import {
+  hasMyReaction,
+  reactionEmojiValues,
+  reactionActionTitle,
+  recommendedEmojis,
+  resolveReactionActive,
+  toggleReactionState,
+} from "../lib/reactions";
+import { findRewardByUser } from "../lib/rewards";
+import type { AuthState } from "../lib/use-auth";
 import { AboutView } from "./about";
 import { CommentListView } from "./comment-list";
+import { confirmReactionAction, ReactionActions } from "./reaction-actions";
+import { RewardForm } from "./reward-form";
 
 interface PostDetailViewProps {
+  auth: AuthState;
   shortId: string;
   summary?: PostSummary;
 }
@@ -67,12 +84,17 @@ function buildMarkdown(post: PostDetailData, emojis: Emoji[]): string {
   return `# ${title}\n\n${body}${reactions}${attribution}`;
 }
 
-export function PostDetailView({ shortId, summary }: PostDetailViewProps) {
+export function PostDetailView({
+  auth,
+  shortId,
+  summary,
+}: PostDetailViewProps) {
   const [post, setPost] = useState<PostDetailData>();
   const [emojis, setEmojis] = useState<Emoji[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [reloadKey, setReloadKey] = useState(0);
+  const actionLock = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -122,6 +144,48 @@ export function PostDetailView({ shortId, summary }: PostDetailViewProps) {
   const authorBadges = post?.author?.equipped_badges ?? [];
   const hasAuthorIdentity = Boolean(
     post?.author?.is_pro || authorBadges.length > 0 || roleTag,
+  );
+  const basePost = post ?? summary;
+  const path = basePost ? postPath(basePost) : "";
+  const postTargetLabel = post
+    ? `帖子《${post.title.trim() || post.short_id}》`
+    : "";
+  const isSelf = Boolean(auth.user && post?.author?.id === auth.user.id);
+  const isAnonymousAuthor = Boolean(post?.is_anonymous_author);
+  const existingReward = auth.user
+    ? findRewardByUser(post?.rewards, auth.user.id)
+    : undefined;
+  const nodeEmojis = useMemo(
+    () => recommendedEmojis(post?.node.main_emojis, post?.node.sub_emojis),
+    [post?.node.main_emojis, post?.node.sub_emojis],
+  );
+  const availablePostEmojis = useMemo(
+    () =>
+      recommendedEmojis(
+        post?.node.main_emojis,
+        post?.node.sub_emojis,
+        reactionEmojiValues(post?.reactions_summary),
+        reactionEmojiValues(post?.my_reactions),
+      ),
+    [
+      post?.my_reactions,
+      post?.node.main_emojis,
+      post?.node.sub_emojis,
+      post?.reactions_summary,
+    ],
+  );
+  const canInteract = Boolean(
+    auth.user &&
+    post &&
+    !commentsBlocked &&
+    post.access_guard?.passed !== false,
+  );
+  const canReact = Boolean(
+    canInteract &&
+    !isAnonymousAuthor &&
+    post?.author?.id &&
+    post.node?.id &&
+    path,
   );
 
   const markdown = useMemo(() => {
@@ -210,10 +274,116 @@ export function PostDetailView({ shortId, summary }: PostDetailViewProps) {
           icon={Icon.XMarkCircle}
         />
       ) : null}
+      {existingReward ? (
+        <Detail.Metadata.Label
+          title="我的打赏"
+          text={
+            existingReward.amount !== undefined
+              ? `${existingReward.amount} 金币`
+              : "已打赏"
+          }
+          icon={Icon.Gift}
+        />
+      ) : null}
     </Detail.Metadata>
   ) : undefined;
 
   const refresh = () => setReloadKey((value) => value + 1);
+
+  const handleRewarded = (record: RewardRecord | null): void => {
+    if (record && auth.user) {
+      const localRecord: RewardRecord = {
+        ...record,
+        user_id: record.user_id ?? auth.user.id,
+      };
+      setPost((previous) => {
+        if (
+          !previous ||
+          findRewardByUser(previous.rewards, auth.user?.id) !== undefined
+        ) {
+          return previous;
+        }
+        return {
+          ...previous,
+          rewards: [...(previous.rewards ?? []), localRecord],
+        };
+      });
+    }
+    refresh();
+  };
+
+  const handleReact = async (emoji: string): Promise<void> => {
+    if (!post?.author?.id || !post.node?.id || !path || actionLock.current) {
+      return;
+    }
+
+    const wasActive = hasMyReaction(
+      post.my_reactions,
+      post.reactions_summary,
+      emoji,
+    );
+    actionLock.current = true;
+
+    try {
+      const confirmed = await confirmReactionAction({
+        active: wasActive,
+        emoji,
+        isSelf,
+        target: "post",
+        targetLabel: postTargetLabel,
+      });
+      if (!confirmed) return;
+
+      const toast = await showToast({
+        style: Toast.Style.Animated,
+        title: "正在表态",
+        message: emoji,
+      });
+
+      try {
+        const result = await reactToTopic(shortId, {
+          emoji,
+          recUserId: post.author.id,
+          path,
+          postTitle: (post.title ?? "").slice(0, 500),
+          nodeId: post.node.id,
+        });
+        const active = resolveReactionActive(result, !wasActive);
+        setPost((previous) => {
+          if (!previous) return previous;
+          if (
+            hasMyReaction(
+              previous.my_reactions,
+              previous.reactions_summary,
+              emoji,
+            ) === active
+          ) {
+            return previous;
+          }
+          const toggled = toggleReactionState(
+            previous.reactions_summary,
+            previous.my_reactions,
+            emoji,
+          );
+          return {
+            ...previous,
+            reactions_summary: toggled.summary,
+            my_reactions: toggled.myReactions,
+          };
+        });
+        toast.style = Toast.Style.Success;
+        toast.title = `${active ? "已表态" : "已取消表态"} ${emoji}`;
+        toast.message = undefined;
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "表态失败";
+        toast.message = describeActionError(error);
+        setReloadKey((value) => value + 1);
+      }
+    } finally {
+      actionLock.current = false;
+    }
+  };
 
   return (
     <Detail
@@ -239,10 +409,58 @@ export function PostDetailView({ shortId, summary }: PostDetailViewProps) {
               icon={Icon.SpeechBubble}
               target={
                 <CommentListView
+                  auth={auth}
                   shortId={shortId}
                   postUrl={url}
+                  postPath={path}
                   commentCount={commentCount}
+                  nodeEmojis={nodeEmojis}
+                  nodeId={basePost?.node.id}
                   postAuthorId={postAuthorId}
+                />
+              }
+            />
+          ) : null}
+          {post && canReact ? (
+            <ReactionActions
+              emojis={availablePostEmojis}
+              isActive={(emoji) =>
+                hasMyReaction(post.my_reactions, post.reactions_summary, emoji)
+              }
+              getTitle={(emoji) =>
+                reactionActionTitle(
+                  "post",
+                  emoji,
+                  hasMyReaction(
+                    post.my_reactions,
+                    post.reactions_summary,
+                    emoji,
+                  ),
+                  isSelf,
+                )
+              }
+              onSelect={handleReact}
+            />
+          ) : null}
+          {post &&
+          canInteract &&
+          !isSelf &&
+          !isAnonymousAuthor &&
+          !existingReward ? (
+            <Action.Push
+              title="打赏"
+              icon={Icon.Gift}
+              target={
+                <RewardForm
+                  target={{
+                    type: "post",
+                    id: post.id,
+                    label: postTargetLabel,
+                  }}
+                  path={path || undefined}
+                  isSelf={isSelf || isAnonymousAuthor}
+                  existingReward={existingReward}
+                  onRewarded={handleRewarded}
                 />
               }
             />

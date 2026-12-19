@@ -22,6 +22,8 @@ import {
   renderMarkdown,
   renderReactionBar,
 } from "../lib/format";
+import type { AuthState } from "../lib/use-auth";
+import { CommentInteractionsView } from "./comment-interactions";
 
 const PAGE_LIMIT = 100;
 const MAX_VISIBLE_LEVELS = 3;
@@ -29,13 +31,17 @@ const MARKDOWN_BLOCK_START =
   /^(?:#{1,6}(?:\s|$)|[-*+]\s|\d+\.\s|>|```|~~~|(?:\*{3,}|_{3,}|-{3,})(?:\s|$))/;
 
 interface CommentListProps {
+  auth: AuthState;
   shortId: string;
   postUrl: string;
+  postPath: string;
   commentCount?: number;
+  nodeEmojis: string[];
+  nodeId?: string;
   postAuthorId?: string;
 }
 
-interface FlattenedComment {
+export interface FlattenedComment {
   comment: CommentItem;
   depth: number;
   isPinned: boolean;
@@ -286,9 +292,13 @@ function buildCommentsPlainText(
 }
 
 export function CommentListView({
+  auth,
   shortId,
   postUrl,
+  postPath,
   commentCount,
+  nodeEmojis,
+  nodeId,
   postAuthorId,
 }: CommentListProps) {
   const [comments, setComments] = useState<CommentsState>({
@@ -365,6 +375,12 @@ export function CommentListView({
     setReloadKey((value) => value + 1);
   }, []);
 
+  const reloadLatestComments = useCallback(async () => {
+    const result = await fetchAllReplies(shortId);
+    setComments(result);
+    return flattenComments(result.items, result.pinned);
+  }, [shortId]);
+
   const flattened = useMemo(
     () => flattenComments(comments.items, comments.pinned),
     [comments.items, comments.pinned],
@@ -433,6 +449,23 @@ export function CommentListView({
               onAction={refresh}
             />
           )}
+          {auth.user && flattened.length > 0 ? (
+            <Action.Push
+              title="评论表态 / 打赏"
+              icon={Icon.Emoji}
+              target={
+                <CommentInteractionsView
+                  auth={auth}
+                  comments={flattened}
+                  nodeEmojis={nodeEmojis}
+                  nodeId={nodeId}
+                  postAuthorId={postAuthorId}
+                  postPath={postPath}
+                  onChanged={reloadLatestComments}
+                />
+              }
+            />
+          ) : null}
           {flattened.length > 0 ? (
             <Action.CopyToClipboard
               title="复制全部评论"

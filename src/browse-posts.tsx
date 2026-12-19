@@ -457,7 +457,13 @@ function PostActions({
         <Action.Push
           title="查看详情"
           icon={Icon.Eye}
-          target={<PostDetailView shortId={post.short_id} summary={post} />}
+          target={
+            <PostDetailView
+              auth={auth}
+              shortId={post.short_id}
+              summary={post}
+            />
+          }
         />
         <Action.OpenInBrowser
           title="在 2Libra 打开"

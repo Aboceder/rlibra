@@ -11,7 +11,13 @@ export const OAUTH_AUTHORIZE_URL = "https://2libra.com/oauth/authorize";
 export const OAUTH_TOKEN_URL = "https://2libra.com/api/oauth/token";
 export const OAUTH_REDIRECT_PORT = 17654;
 export const OAUTH_CALLBACK_PATH = "/oauth/callback";
-export const OAUTH_SCOPES = ["profile", "read"] as const;
+export const OAUTH_SCOPES = [
+  "profile",
+  "read",
+  "interact",
+  "read:economy",
+  "write:economy",
+] as const;
 
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 

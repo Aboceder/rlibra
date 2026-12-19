@@ -6,6 +6,14 @@ import { detectProxyUrl, getProxyAgent } from "./proxy";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const RETRY_DELAY_MS = 300;
+const PRE_REQUEST_ERROR_CODES = new Set([
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ENOTFOUND",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
 
 export interface HttpResponse {
   status: number;
@@ -193,6 +201,21 @@ function isHardError(error: unknown): boolean {
   );
 }
 
+function isDefinitelyBeforeRequest(error: unknown, depth = 0): boolean {
+  if (depth > 4 || !(error instanceof Error) || error.name === "TimeoutError") {
+    return false;
+  }
+
+  const candidate = error as Error & RetryableError & { cause?: unknown };
+  if (candidate.code && PRE_REQUEST_ERROR_CODES.has(candidate.code)) {
+    return true;
+  }
+
+  return candidate.cause
+    ? isDefinitelyBeforeRequest(candidate.cause, depth + 1)
+    : false;
+}
+
 export async function requestHttp<T>(
   url: string,
   options: HttpRequestOptions,
@@ -208,13 +231,21 @@ export async function requestHttp<T>(
         ? ["direct", "proxy"]
         : ["direct"];
   const maxAttempts = options.method === "POST" ? 1 : 2;
+  const method = options.method ?? "GET";
   let lastError: unknown;
+  let attemptedProxy = false;
 
-  for (const transport of transports) {
+  transportLoop: for (
+    let transportIndex = 0;
+    transportIndex < transports.length;
+    transportIndex++
+  ) {
+    const transport = transports[transportIndex];
     const attempts = transport === "direct" ? maxAttempts : 1;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
+        if (transport === "proxy") attemptedProxy = true;
         const response =
           transport === "proxy" && proxyUrl
             ? await requestProxy(url, proxyUrl, options)
@@ -227,6 +258,13 @@ export async function requestHttp<T>(
         lastError = error;
 
         if (isHardError(error)) throw error;
+        if (
+          transportIndex < transports.length - 1 &&
+          method !== "GET" &&
+          !isDefinitelyBeforeRequest(error)
+        ) {
+          break transportLoop;
+        }
         if ((error as RetryableError | undefined)?.retryViaProxy) break;
         if (
           proxyUrl &&
@@ -245,7 +283,7 @@ export async function requestHttp<T>(
     const candidate = lastError as Error & RetryableError;
     if (candidate.name === "TimeoutError") {
       throw new Error(
-        proxyUrl
+        proxyUrl && attemptedProxy
           ? "直连和代理请求均超时，请检查网络后重试"
           : "请求超时，请稍后重试",
       );

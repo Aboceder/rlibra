@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rlibra",
   "title": "Rlibra",
-  "description": "浏览 2Libra 公开帖子与评论，支持匿名使用与可选账号登录。",
+  "description": "浏览 2Libra 帖子与评论，支持可选登录、表态与确认后打赏。",
   "icon": "icon.png",
   "author": "Aboceder",
   "license": "MIT",

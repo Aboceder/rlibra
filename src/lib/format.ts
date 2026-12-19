@@ -1,6 +1,7 @@
 import type {
   AccessGuard,
   CommentItem,
+  CommentParent,
   CommentReaction,
   Emoji,
   EquippedBadge,
@@ -18,10 +19,65 @@ type AuthorLike = {
 
 export const PRO_ICON_URL = "https://r2.2libra.com/site/pro.png";
 
-export function postUrl(post: Pick<PostSummary, "short_id" | "node">): string {
+export function postPath(post: Pick<PostSummary, "short_id" | "node">): string {
   const slug = post.node?.slug;
-  if (!slug) return "https://2libra.com";
-  return `https://2libra.com/post/${encodeURIComponent(slug)}/${encodeURIComponent(post.short_id)}`;
+  if (!slug) return "";
+  return `/post/${encodeURIComponent(slug)}/${encodeURIComponent(post.short_id)}`;
+}
+
+export function postUrl(post: Pick<PostSummary, "short_id" | "node">): string {
+  const path = postPath(post);
+  return path ? `https://2libra.com${path}` : "https://2libra.com";
+}
+
+const COMMENT_PAGE_SIZE = 30;
+
+export function commentLocatedFloor(comment: CommentItem): number {
+  let current: CommentItem | CommentParent | null | undefined = comment;
+  const seen = new Set<object>();
+
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    if (
+      typeof current.located_floor === "number" &&
+      current.located_floor >= 0
+    ) {
+      return current.located_floor;
+    }
+    if (typeof current.floor === "number" && current.floor >= 0) {
+      return current.floor;
+    }
+    current = current.parent;
+  }
+
+  return 0;
+}
+
+export function commentFlatFloor(comment: CommentItem): number | undefined {
+  if (typeof comment.flat_floor === "number" && comment.flat_floor >= 1) {
+    return comment.flat_floor;
+  }
+  const fallback = commentLocatedFloor(comment);
+  return fallback >= 1 ? fallback : undefined;
+}
+
+export function commentInteractionPath(
+  basePath: string,
+  commentId: string,
+  locatedFloor: number,
+  flatFloor?: number,
+): string {
+  if (!basePath) return "";
+
+  const params = new URLSearchParams({ commentId });
+  const locatedPage = Math.ceil(Math.max(locatedFloor, 1) / COMMENT_PAGE_SIZE);
+  const flatPage = Math.ceil(
+    Math.max(flatFloor ?? locatedFloor, 1) / COMMENT_PAGE_SIZE,
+  );
+  if (locatedPage > 1 || flatPage > 1) {
+    params.set("p", `${locatedPage}_${flatPage}`);
+  }
+  return `${basePath}?${params.toString()}`;
 }
 
 export function authorRoleTag(role: string | undefined): string | undefined {
