@@ -38,6 +38,7 @@ interface RewardFormProps {
   isSelf?: boolean;
   existingReward?: RewardRecord;
   onRewarded?: (record: RewardRecord | null) => void | Promise<void>;
+  popCount?: number;
 }
 
 interface RewardFormValues {
@@ -75,6 +76,7 @@ export function RewardForm({
   isSelf = false,
   existingReward,
   onRewarded,
+  popCount = 1,
 }: RewardFormProps) {
   const { pop } = useNavigation();
   const [amount, setAmount] = useState("");
@@ -226,7 +228,12 @@ export function RewardForm({
         toast.message = describeActionError(error);
       }
 
-      if (succeeded) pop();
+      if (succeeded) {
+        const viewsToPop = Math.max(1, popCount);
+        for (let step = 0; step < viewsToPop; step++) {
+          pop();
+        }
+      }
       return succeeded;
     } finally {
       actionLock.current = false;

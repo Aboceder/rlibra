@@ -6,6 +6,7 @@ import {
   List,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
 import { useRef, useState } from "react";
 
@@ -78,6 +79,7 @@ export function CommentInteractionsView({
   postAuthorId,
   postPath,
 }: CommentInteractionsViewProps) {
+  const { pop } = useNavigation();
   const [items, setItems] = useState(comments);
   const actionLock = useRef(false);
 
@@ -221,6 +223,7 @@ export function CommentInteractionsView({
         toast.title = `${active ? "已表态" : "已取消表态"} ${emoji}`;
         toast.message = undefined;
         void refreshItems().catch(() => undefined);
+        pop();
       } catch (error) {
         toast.style = Toast.Style.Failure;
         toast.title = "表态失败";
@@ -332,6 +335,7 @@ export function CommentInteractionsView({
                           onRewarded={(record) =>
                             handleRewarded(comment.id, record)
                           }
+                          popCount={2}
                         />
                       }
                     />
