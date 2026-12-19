@@ -383,14 +383,30 @@ function fallbackAvatarUrl(username: string): string {
 }
 
 export function renderAvatar(
-  author: { username?: string } | null | undefined,
+  author: { username?: string; is_pro?: boolean } | null | undefined,
   size = 20,
   source?: string,
+  showPro = true,
+  proSource?: string,
 ): string {
   if (!author) return "👤";
 
   const resolvedSource = source || fallbackAvatarUrl(author.username ?? "");
-  return `<img src="${escapeHtml(resolvedSource)}" width="${size}" height="${size}" alt="" align="absmiddle" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;" />`;
+  const avatarStyle = `width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;`;
+  if (!author.is_pro || !showPro) {
+    return `<img src="${escapeHtml(resolvedSource)}" width="${size}" height="${size}" alt="" align="absmiddle" style="${avatarStyle}" />`;
+  }
+
+  const proSize = Math.max(10, Math.round(size * 0.55));
+  const canvasSize = size + Math.max(1, Math.round(size * 0.1));
+  const proX = canvasSize - proSize;
+  const proY = canvasSize - proSize;
+  const pro = proSource
+    ? `<image href="${escapeHtml(proSource)}" xlink:href="${escapeHtml(proSource)}" x="${proX}" y="${proY}" width="${proSize}" height="${proSize}" preserveAspectRatio="xMidYMid meet"/>`
+    : `<circle cx="${proX + proSize / 2}" cy="${proY + proSize / 2}" r="${proSize / 2}" fill="#111111"/><text x="${proX + proSize / 2}" y="${proY + proSize / 2 + 3}" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="${Math.round(proSize * 0.65)}" font-weight="700" fill="#F5D06F">P</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${canvasSize}" height="${canvasSize}" viewBox="0 0 ${canvasSize} ${canvasSize}"><defs><clipPath id="avatar-circle"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></clipPath></defs><image href="${escapeHtml(resolvedSource)}" xlink:href="${escapeHtml(resolvedSource)}" x="0" y="0" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatar-circle)"/>${pro}</svg>`;
+  const avatarSource = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  return `<img src="${avatarSource}" width="${canvasSize}" height="${canvasSize}" alt="${escapeHtml(author.username ?? "")} · 2Libra Pro" title="2Libra Pro" align="absmiddle" style="width:${canvasSize}px;height:${canvasSize}px;object-fit:contain;vertical-align:middle;" />`;
 }
 
 function renderInlineIcon(
@@ -406,10 +422,6 @@ function renderInlineIcon(
 function renderAuthorIcons(author: AuthorLike): string {
   const icons: string[] = [];
 
-  if (author.is_pro) {
-    icons.push(renderInlineIcon(PRO_ICON_URL, 14, "2Libra Pro"));
-  }
-
   for (const equipped of author.equipped_badges ?? []) {
     const badge = equipped.badge;
     const url = badge?.icon_url ?? badge?.icon_url_large;
@@ -423,7 +435,7 @@ function renderAuthorIcons(author: AuthorLike): string {
   return icons.length > 0 ? ` ${icons.join(" ")}` : "";
 }
 
-function capsuleWidth(label: string, fontSize: number): number {
+function measureTextWidth(label: string, fontSize: number): number {
   const textWidth = Array.from(label).reduce((width, character) => {
     if (character === "\uFE0F" || character === "\u200D") return width;
     if (
@@ -441,7 +453,24 @@ function capsuleWidth(label: string, fontSize: number): number {
     if (/\p{Extended_Pictographic}/u.test(character)) return width + 12;
     return width + 11;
   }, 0);
-  return Math.ceil(textWidth * (fontSize / 11) + 12);
+  return textWidth * (fontSize / 11);
+}
+
+function capsuleWidth(label: string, fontSize: number): number {
+  return Math.ceil(measureTextWidth(label, fontSize) + 12);
+}
+
+function renderProName(username: string, color: string): string {
+  const fontSize = 13;
+  const fontWeight = 700;
+  const width = Math.max(
+    1,
+    Math.ceil(measureTextWidth(username, fontSize) + 8),
+  );
+  const height = fontSize + 5;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="0" y="${fontSize + 1}" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" fill="${color}">${escapeHtml(username)}</text></svg>`;
+  const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  return `<img src="${source}" width="${width}" height="${height}" alt="${escapeHtml(username)}" title="${escapeHtml(username)}" align="absmiddle" style="width:${width}px;height:${height}px;object-fit:contain;vertical-align:middle;" />`;
 }
 
 export function renderCapsulePill(
@@ -482,7 +511,13 @@ export function renderAuthorMarkdown(
   if (!author || !author.username) return `**${UI.common.anonymous}**`;
 
   const icons = options.showIcons === false ? "" : renderAuthorIcons(author);
-  const parts = [`**${author.username}**${icons}`];
+  const showPro = Boolean(author.is_pro && options.showIcons !== false);
+  const proNameColor =
+    environment.appearance === "dark" ? "#FFD166" : "#CF9620";
+  const name = showPro
+    ? renderProName(author.username, proNameColor)
+    : `**${author.username}**`;
+  const parts = [`${name}${icons}`];
   const identityLabels = [
     ...(options.tags ?? []),
     ...(options.includeLevel && typeof author.level === "number"

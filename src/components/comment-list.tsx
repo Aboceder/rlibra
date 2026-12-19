@@ -23,6 +23,7 @@ import {
   commentReactions,
   commentRoleTags,
   formatRelativeTime,
+  PRO_ICON_URL,
   renderMention,
   renderAvatar,
   renderAuthorMarkdown,
@@ -265,6 +266,7 @@ function collectAvatarUrls(state: CommentsState): string[] {
     if (!comment?.id || seen.has(comment.id)) return;
     seen.add(comment.id);
     if (comment.author?.avatar_url) urls.add(comment.author.avatar_url);
+    if (comment.author?.is_pro) urls.add(PRO_ICON_URL);
     for (const reward of comment.rewards ?? []) {
       if (reward.user?.avatar_url) urls.add(reward.user.avatar_url);
     }
@@ -331,7 +333,8 @@ function renderCommentTree(
   const avatarSource = avatarUrl ? avatarSources[avatarUrl] : undefined;
   const timeLabel = formatRelativeTime(comment.created_at);
   const floorLabel = depth === 0 ? ` ${renderFloorLabel(floorPath)}` : "";
-  const header = `${renderAvatar(comment.author, 20, avatarSource)} ${isPinned ? "📌 " : ""}${author} ｜ ${timeLabel}${floorLabel}`;
+  const proSource = avatarSources[PRO_ICON_URL];
+  const header = `${renderAvatar(comment.author, 22, avatarSource, showIdentity, proSource)} ${isPinned ? "📌 " : ""}${author} ｜ ${timeLabel}${floorLabel}`;
   const content = comment.content?.trim();
   const hasContentMention = Boolean(content?.startsWith("@"));
   const replyTarget =
