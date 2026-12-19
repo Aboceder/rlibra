@@ -21,7 +21,6 @@ import {
   commentFlatFloor,
   commentInteractionPath,
   commentLocatedFloor,
-  commentFloorLabel,
   commentPreview,
   commentReactionSummary,
   commentRoleTags,
@@ -69,7 +68,7 @@ function commentLabel(
   const { comment, floorPath } = item;
   const roleTags = commentRoleTags(comment, postAuthorId);
   const tags = roleTags.length > 0 ? ` [${roleTags.join(" / ")}]` : "";
-  return `${commentFloorLabel(floorPath)} · ${authorLabel(comment.author, true)}${tags}`;
+  return `${floorPath} · ${authorLabel(comment.author, true)}${tags}`;
 }
 
 export function CommentInteractionsView({
@@ -305,10 +304,9 @@ export function CommentInteractionsView({
                     ]
                   : []),
               ]}
-              keywords={[
-                comment.author?.username,
-                commentFloorLabel(floorPath),
-              ].filter((value): value is string => Boolean(value))}
+              keywords={[comment.author?.username, floorPath].filter(
+                (value): value is string => Boolean(value),
+              )}
               actions={
                 <ActionPanel>
                   {canReact(comment) ? (
