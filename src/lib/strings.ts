@@ -14,8 +14,6 @@ export const UI = {
     image: "[Image]",
     emptyComment: "(Empty comment)",
     deletedComment: "This comment was deleted",
-    unknownFloor: "Unknown floor",
-    floor: (floor: number) => `Floor ${floor}`,
     coins: (amount: number) => `${amount} coins`,
     retry: "Retry",
     refresh: "Refresh",
@@ -127,7 +125,7 @@ export const UI = {
     submenu: "Reactions",
     activeTitle: (emoji: string) => `${emoji} (Reacted - Select to Remove)`,
     inactiveTitle: (emoji: string, coins: number, authorReward: number) =>
-      `${emoji} (${coins} Coins${authorReward > 0 ? `, Author +${authorReward}` : ""})`,
+      `${emoji} (-${coins} Coins${authorReward > 0 ? `, Author +${authorReward}` : ""})`,
     activeFallback: (emoji: string) => `${emoji} (Reacted)`,
     adding: "Adding Reaction",
     added: (emoji: string) => `Reacted ${emoji}`,

@@ -63,12 +63,13 @@ function commentIcon(comment: FlattenedComment["comment"]) {
 }
 
 function commentLabel(
-  comment: FlattenedComment["comment"],
+  item: Pick<FlattenedComment, "comment" | "floorPath">,
   postAuthorId?: string,
 ): string {
+  const { comment, floorPath } = item;
   const roleTags = commentRoleTags(comment, postAuthorId);
   const tags = roleTags.length > 0 ? ` [${roleTags.join(" / ")}]` : "";
-  return `${commentFloorLabel(comment)} · ${authorLabel(comment.author, true)}${tags}`;
+  return `${commentFloorLabel(floorPath)} · ${authorLabel(comment.author, true)}${tags}`;
 }
 
 export function CommentInteractionsView({
@@ -169,7 +170,7 @@ export function CommentInteractionsView({
     };
     const isSelf = author.id === auth.user?.id;
     const targetLabel = UI.commentInteractions.targetLabel(
-      commentLabel(comment, postAuthorId),
+      commentLabel(entry, postAuthorId),
     );
 
     actionLock.current = true;
@@ -251,8 +252,9 @@ export function CommentInteractionsView({
           title={UI.commentInteractions.empty}
         />
       ) : (
-        items.map(({ comment, isPinned }) => {
-          const label = commentLabel(comment, postAuthorId);
+        items.map((item) => {
+          const { comment, floorPath, isPinned } = item;
+          const label = commentLabel(item, postAuthorId);
           const reactionSummary = commentReactionSummary(comment);
           const reactionEmojis = recommendedEmojis(
             nodeEmojis,
@@ -305,7 +307,7 @@ export function CommentInteractionsView({
               ]}
               keywords={[
                 comment.author?.username,
-                commentFloorLabel(comment),
+                commentFloorLabel(floorPath),
               ].filter((value): value is string => Boolean(value))}
               actions={
                 <ActionPanel>
