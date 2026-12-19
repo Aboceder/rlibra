@@ -1,116 +1,116 @@
-English | [简体中文](README.zh-CN.md)
+[English](README.en.md) | 简体中文
 
 # Rlibra
 
-Browse 2Libra posts, comments, reactions, and rewards from Raycast.
+在 Raycast 中浏览 2Libra 帖子、评论、表态与打赏。
 
-> Rlibra is an independent, unofficial client for 2Libra. It is not affiliated with, endorsed by, or operated by 2Libra.
+> Rlibra 是由个人独立开发的非官方 2Libra 客户端，与 2Libra 不存在隶属、合作、认可或运营关系。
 
-## Overview
+## 简介
 
-Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interaction. Anonymous browsing works out of the box. Signing in is optional and adds account identity, personalized fields, higher read quotas, reactions, and rewards.
+Rlibra 将 2Libra 的核心浏览与互动能力带入 Raycast，适合键盘优先的快速阅读流程。匿名浏览无需任何配置；登录为可选功能，用于获取账号身份、个性化字段、更高读取配额，以及表态和打赏能力。
 
-## Features
+## 功能特性
 
-- **Anonymous access**: browse public posts and comments without creating an API key or configuring credentials.
-- **Multiple feeds**: switch between Latest, 24-hour Popular, and 7-day Popular.
-- **Full-site search**: enter at least two characters to search 2Libra posts. Results paginate automatically.
-- **Post details**: view Markdown content, images, emoji shortcodes, author badges, node details, tags, view counts, and access restrictions.
-- **Threaded comments**: read pinned comments and nested replies with floor references, linked user mentions, circular avatars, and reaction summaries.
-- **Optional 2Libra sign-in**: authenticate through OAuth 2.0 with PKCE using a local loopback callback. No backend service or client secret is required.
-- **Reactions**: react to posts and comments after signing in. Each action shows its coin cost and requires confirmation.
-- **Rewards**: reward posts and comments with 100 to 500 coins after reviewing the balance and confirming the amount.
-- **Network compatibility**: supports direct connections, standard HTTP/HTTPS proxy environment variables, and system proxy settings on macOS and Windows.
+- **匿名浏览**：无需申请 API Key、填写 client ID 或配置额外凭据，即可浏览公开帖子和评论。
+- **多榜单切换**：支持最新、24 小时热门和 7 天热门。
+- **全站搜索**：搜索框输入至少 2 个字符后搜索 2Libra 帖子，结果自动分页加载。
+- **帖子详情**：展示 Markdown 正文、图片、表情短码、作者徽章、节点、标签、浏览量及访问限制。
+- **层级评论**：支持置顶评论、嵌套回复、楼层标识、可点击的用户提及、圆形头像和表态汇总。
+- **可选 2Libra 登录**：使用 OAuth 2.0 授权码模式与 PKCE，通过本机回环地址完成回调，不依赖服务端，也不包含 `client_secret`。
+- **表态**：登录后可对帖子和评论表态；每次操作都会展示金币消耗并要求确认。
+- **打赏**：登录后可在确认余额和金额后，向帖子或评论打赏 100 至 500 金币。
+- **网络兼容**：支持直连、标准 HTTP/HTTPS 代理环境变量，以及 macOS 和 Windows 的系统代理设置。
 
-## Commands
+## 命令
 
-| Command      | Description                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| Browse Posts | Browse 2Libra feeds and search results, open post and comment details, and use signed-in interaction actions. |
+| 命令         | 说明                                                                     |
+| ------------ | ------------------------------------------------------------------------ |
+| Browse Posts | 浏览 2Libra 榜单与搜索结果，打开帖子和评论详情，并在登录后使用互动操作。 |
 
-## Setup
+## 开始使用
 
-No API key, client ID, or additional configuration is required.
+不需要 API Key、client ID 或其他配置。
 
-1. Open Raycast and run **Browse Posts**.
-2. Clear the search field to browse feeds, or enter at least two characters to search 2Libra.
-3. Select a post to open its details, then open the comment thread when you want to read or interact with comments.
-4. Open the Action Panel and choose the 2Libra sign-in action when you want to react or reward.
+1. 在 Raycast 中运行 **Browse Posts**。
+2. 清空搜索框可浏览榜单；输入至少 2 个字符可搜索 2Libra。
+3. 选择帖子即可查看详情，需要阅读或互动评论时再进入评论区。
+4. 需要进行表态或打赏时，打开 Action Panel 并选择 2Libra 登录操作。
 
-### Anonymous and signed-in behavior
+### 匿名与登录状态
 
-- Anonymous browsing uses 2Libra's public read endpoints.
-- Signed-in requests include your Bearer token, which can provide account-specific fields and higher read quotas.
-- Reactions, coin balance checks, and rewards are available only after signing in.
+- 匿名浏览调用 2Libra 公开读取接口。
+- 登录后的请求会携带 Bearer Token，可获得账号相关字段和更高的读取配额。
+- 表态、余额查询和打赏仅在登录后可用。
 
-## Account and OAuth
+## 账号与 OAuth
 
-Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
+Rlibra 使用公开 OAuth 2.0 客户端，并采用授权码模式与 PKCE：
 
-- The local callback listens on `http://127.0.0.1:17654/oauth/callback`. If that port is unavailable, the extension falls back to a temporary loopback port.
-- The extension contains no server component and no `client_secret`.
-- Access and refresh tokens are stored in Raycast's OAuth storage, not in source files, logs, or plain-text files.
-- Token refresh is automatic. When a refresh response includes a new refresh token, it replaces the stored value.
-- Signing out removes locally stored tokens. You can also revoke access from the authorized applications page on 2Libra.
+- 本地回调地址为 `http://127.0.0.1:17654/oauth/callback`。如果端口被占用，扩展会自动回退到本机临时回环端口。
+- 扩展不包含服务端组件，也不包含 `client_secret`。
+- Access Token 与 Refresh Token 存储在 Raycast 的 OAuth 安全存储中，不会写入源码、日志或明文文件。
+- 令牌过期后会自动刷新；当刷新响应返回新的 Refresh Token 时，会覆盖已存储的旧值。
+- 退出登录会清除本地令牌。你也可以在 2Libra 的授权应用页面撤销本应用的访问权限。
 
-### Requested scopes
+### 请求的权限范围
 
-| Scope           | Purpose                                                                      |
-| --------------- | ---------------------------------------------------------------------------- |
-| `profile`       | Display the signed-in user's identity.                                       |
-| `read`          | Read posts, comments, and user content with authenticated fields and quotas. |
-| `interact`      | Send or remove reactions on posts and comments.                              |
-| `read:economy`  | Read the current coin balance.                                               |
-| `write:economy` | Submit rewards and other coin-spending interactions.                         |
+| 权限            | 用途                                                           |
+| --------------- | -------------------------------------------------------------- |
+| `profile`       | 展示当前登录用户的账号身份。                                   |
+| `read`          | 携带登录态读取帖子、评论和用户内容，获取个性化字段与更高配额。 |
+| `interact`      | 对帖子和评论添加或取消表态。                                   |
+| `read:economy`  | 读取当前金币余额。                                             |
+| `write:economy` | 提交打赏及其他产生金币变动的互动。                             |
 
-Rlibra does not create posts, publish comments, or run background coin operations.
+Rlibra 不会自动发帖、发表评论，也不会在后台执行任何金币操作。
 
-## Interactions and Coin Costs
+## 表态与打赏规则
 
-Every coin-spending action displays the cost and requires explicit confirmation before submission.
+所有产生金币消耗的操作都会先展示金额，并要求明确确认后再提交。
 
-| Action                                   | Cost             | Notes                                                                                |
-| ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------------ |
-| Standard reaction                        | 20 coins         | No author coin credit.                                                               |
-| Thumbs-up or heart reaction on a post    | 45 coins         | 24 coins are credited to the author when reacting to another user's content.         |
-| Thumbs-up or heart reaction on a comment | 35 coins         | 16 coins are credited to the author when reacting to another user's content.         |
-| Reward                                   | 100 to 500 coins | One reward per user per post or comment. Rewards cannot be sent to your own content. |
+| 操作               | 费用            | 说明                                                       |
+| ------------------ | --------------- | ---------------------------------------------------------- |
+| 普通表态           | 20 金币         | 不向内容作者发放金币收益。                                 |
+| 帖子点赞或爱心表态 | 45 金币         | 对他人内容表态时，其中 24 金币发放给作者。                 |
+| 评论点赞或爱心表态 | 35 金币         | 对他人内容表态时，其中 16 金币发放给作者。                 |
+| 打赏               | 100 至 500 金币 | 每个用户对同一帖子或评论仅可打赏一次，不能打赏自己的内容。 |
 
-Reacting to your own content does not generate an author reward.
+给自己的内容表态不会产生作者收益。
 
-Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current prices and limits follow 2Libra's published rules, and 2Libra remains the final authority for validation and balances. Coin spending is irreversible.
+每人每日消费上限为 3,000 金币，每应用每日上限为 20,000 金币。当前价格与限额遵循 2Libra 公布规则，最终校验结果与余额以 2Libra 为准。金币支出不可撤销。
 
-## Privacy and Security
+## 隐私与安全
 
-- Rlibra sends API requests only to 2Libra over HTTPS, using the configured network proxy when one is available. Images embedded in user content may load from external hosts provided by the content author.
-- There is no custom backend, analytics service, or third-party data collection.
-- Login tokens are handled by Raycast's OAuth storage and are never written to application logs or source files.
-- Avatar images may be cached locally by Raycast to improve display performance.
-- Content is fetched only when you request it. Rlibra does not perform bulk scraping, site mirroring, or AI training.
+- Rlibra 仅向 2Libra 发送 API 请求，并通过 HTTPS 传输；网络环境存在代理时，会按配置使用代理。用户内容中嵌入的图片可能来自内容作者提供的外部地址。
+- 不包含自建后端、统计分析服务或第三方数据收集逻辑。
+- 登录令牌由 Raycast 的 OAuth 存储管理，不会写入应用日志或源码文件。
+- 为提升显示性能，Raycast 可能在本地缓存头像图片。
+- 仅在你主动操作时请求内容。Rlibra 不进行批量抓取、站外镜像或 AI 训练。
 
-## Troubleshooting
+## 常见问题
 
-### Search returns no results
+### 搜索没有结果
 
-- Enter at least two characters. The extension does not send search requests for shorter queries.
-- Anonymous search is limited to 5 requests per minute; signed-in search is limited to 20 requests per minute.
+- 请输入至少 2 个字符。输入更短的查询时，扩展不会发起搜索请求。
+- 匿名搜索限制为每分钟 5 次，登录后限制为每分钟 20 次。
 
-### Sign-in does not complete
+### 登录没有完成
 
-- Keep Raycast and the browser window open until the callback page reports success.
-- The callback server runs only while sign-in is in progress and closes afterward.
-- If authorization times out or is canceled, retry from the Action Panel.
-- If interaction actions are missing after an update, sign out and sign in again so 2Libra issues a token with the current scopes.
+- 请保持 Raycast 和浏览器窗口打开，直到回调页面显示授权成功。
+- 回调服务仅在登录过程中运行，授权完成后会自动关闭。
+- 如果授权超时或被取消，请返回 Action Panel 重试。
+- 如果升级后缺少互动操作，请先退出登录再重新登录，以便 2Libra 签发包含当前权限范围的新令牌。
 
-### Network requests fail
+### 网络请求失败
 
-- Confirm that `2libra.com` is reachable from your network.
-- Set the standard `HTTP_PROXY` / `HTTPS_PROXY` environment variables or enable the system proxy. Rlibra attempts direct and proxied connections and falls back when appropriate.
-- Coin-spending operations are not repeatedly retried after an uncertain result. Reward retries reuse the same `Idempotency-Key` when 2Libra reports a pending request.
+- 确认当前网络可以访问 `2libra.com`。
+- 设置标准的 `HTTP_PROXY` / `HTTPS_PROXY` 环境变量，或启用系统代理。Rlibra 会在直连与代理之间进行安全回退。
+- 结果不确定的金币操作不会反复重试。打赏请求在 2Libra 返回处理中状态时会复用同一个 `Idempotency-Key`。
 
-## Development
+## 开发
 
-Requires Node.js and pnpm.
+需要 Node.js 与 pnpm。
 
 ```bash
 pnpm install
@@ -119,25 +119,25 @@ pnpm run build
 pnpm run lint
 ```
 
-Run `pnpm run build` before submitting changes to verify the distribution build and TypeScript checks.
+提交改动前请运行 `pnpm run build`，以验证分发构建和 TypeScript 检查。
 
-### Technical notes
+### 技术说明
 
-- Rlibra uses the 2Libra OpenAPI v1 endpoints and the OAuth token endpoint.
-- API responses are parsed from the `{ c, m, d, t }` envelope, with field names matching the 2Libra documentation.
-- OAuth login uses PKCE with `S256` and a loopback redirect URI. Token exchange and refresh use the public-client flow without `client_secret`.
-- `GET /api/v1/me` validates the signed-in session and provides the account identity shown in Raycast.
+- Rlibra 使用 2Libra OpenAPI v1 接口与 OAuth Token 接口。
+- 所有 API 响应均按 `{ c, m, d, t }` 信封解析，字段名与 2Libra 文档保持一致。
+- OAuth 登录使用 `S256` PKCE 与本机回环回调地址。换取与刷新令牌均采用公开客户端流程，不包含 `client_secret`。
+- 登录后通过 `GET /api/v1/me` 校验会话，并读取在 Raycast 中展示的账号身份。
 
-## Support
+## 反馈与支持
 
-Report bugs, request features, or review the source code at <https://github.com/Aboceder/rlibra>.
+问题反馈、功能建议与源码请前往 <https://github.com/Aboceder/rlibra>。
 
-## Legal and Disclaimer
+## 免责声明
 
-Rlibra is independently developed and operated by Aboceder. It is not affiliated with, endorsed by, or sponsored by 2Libra. This extension uses 2Libra's open API, and 2Libra is not responsible for this extension's availability, content, or data handling.
+Rlibra 由 Aboceder 独立开发与运营，与 2Libra 不存在隶属、合作、认可或赞助关系。本扩展使用 2Libra 提供的开放 API，2Libra 不对本扩展的可用性、内容或数据处理承担责任。
 
-Content displayed by Rlibra is created by 2Libra users and remains the property of the original authors. You are responsible for complying with 2Libra's terms and community rules. Rlibra is intended for user-initiated browsing and interaction only.
+Rlibra 展示的内容由 2Libra 用户创作，版权归原作者所有。使用者应自行遵守 2Libra 的服务条款与社区规则。本扩展仅用于用户主动发起的浏览与互动。
 
-## License
+## 许可证
 
-Released under the MIT License.
+基于 MIT License 发布。
