@@ -9,7 +9,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AboutView } from "./components/about";
 import { PostDetailView } from "./components/post-detail";
@@ -21,8 +21,9 @@ import {
   getLatestPosts,
   searchPosts,
 } from "./lib/api";
+import { getCachedAvatar, loadCircularAvatars } from "./lib/avatars";
 import { SITE_URL } from "./lib/constants";
-import { authorLabel, postUrl } from "./lib/format";
+import { authorLabel, formatRelativeTime, postUrl } from "./lib/format";
 import { UI } from "./lib/strings";
 import { type AuthState, useAuth } from "./lib/use-auth";
 
@@ -31,6 +32,8 @@ type Feed = "latest" | "hot-24h" | "hot-7d";
 const PAGE_SIZE = 20;
 const SEARCH_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 500;
+const TABULAR_DIGIT_ZERO = 0x1d7e2;
+const COUNT_PADDING = "\u2002";
 
 const FEED_OPTIONS: Array<{
   value: Feed;
@@ -71,14 +74,34 @@ function postKeywords(post: PostSummary): string[] {
   ].filter((value): value is string => Boolean(value));
 }
 
-function postIcon(post: PostSummary) {
+function postIcon(post: PostSummary, avatarSources: Record<string, string>) {
   const avatarUrl = post.author?.avatar_url;
   if (!avatarUrl) return post.author ? Icon.Person : Icon.EyeDisabled;
+  const source = avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl);
   return {
-    source: avatarUrl,
+    source: source ?? avatarUrl,
     mask: Image.Mask.Circle,
     fallback: Icon.Person,
   };
+}
+
+function postSubtitle(post: PostSummary): string {
+  return [
+    authorLabel(post.author),
+    post.node?.name ?? UI.common.unknownNode,
+    formatRelativeTime(post.created_at),
+  ].join(" · ");
+}
+
+function toTabularDigits(value: string): string {
+  return value.replace(/\d/g, (digit) =>
+    String.fromCodePoint(TABULAR_DIGIT_ZERO + Number(digit)),
+  );
+}
+
+function formatCount(value: number, width: number): string {
+  const count = Math.max(0, Math.trunc(value));
+  return toTabularDigits(String(count).padEnd(width, COUNT_PADDING));
 }
 
 export default function BrowsePostsCommand() {
@@ -97,6 +120,29 @@ export default function BrowsePostsCommand() {
   const latestRequest = useRef(0);
   const [selectedItemId, setSelectedItemId] = useState<string>();
   const selectedItemIdRef = useRef<string | undefined>(undefined);
+  const [avatarSources, setAvatarSources] = useState<Record<string, string>>(
+    {},
+  );
+
+  const avatarUrls = useMemo(
+    () => [
+      ...new Set(
+        posts
+          .map((post) => post.author?.avatar_url)
+          .filter((url): url is string => Boolean(url)),
+      ),
+    ],
+    [posts],
+  );
+
+  const countColumnWidth = useMemo(() => {
+    const maxCount = posts.reduce(
+      (maximum, post) =>
+        Math.max(maximum, post.comment_count ?? 0, post.views ?? 0),
+      0,
+    );
+    return Math.max(3, String(maxCount).length);
+  }, [posts]);
 
   const inputQuery = searchText.trim();
   const isFeedMode = inputQuery.length === 0;
@@ -188,6 +234,24 @@ export default function BrowsePostsCommand() {
     return () => controller.abort();
   }, [debouncedQuery, isSearchMode, loadFirstPage, reloadKey]);
 
+  useEffect(() => {
+    if (avatarUrls.length === 0) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    loadCircularAvatars(avatarUrls, controller.signal)
+      .then((loaded) => {
+        if (cancelled || Object.keys(loaded).length === 0) return;
+        setAvatarSources((previous) => ({ ...previous, ...loaded }));
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [avatarUrls]);
+
   const refresh = useCallback(() => {
     setReloadKey((value) => value + 1);
   }, []);
@@ -261,9 +325,7 @@ export default function BrowsePostsCommand() {
   const hasMore = page < totalPages;
   const visiblePosts = isShortQuery || isSearchPending ? [] : posts;
   const visibleError = isShortQuery || isSearchPending ? undefined : error;
-  const listIsLoading = isShortQuery
-    ? false
-    : isLoading || isLoadingMore || isSearchPending;
+  const listIsLoading = isShortQuery ? false : isLoading || isSearchPending;
   const lastPostId = visiblePosts.at(-1)?.short_id;
 
   const handleSelectionChange = useCallback(
@@ -389,9 +451,9 @@ export default function BrowsePostsCommand() {
             <List.Item
               key={post.short_id}
               id={post.short_id}
-              icon={postIcon(post)}
+              icon={postIcon(post, avatarSources)}
               title={post.title?.trim() || UI.common.untitled}
-              subtitle={`${authorLabel(post.author)} · ${post.node?.name ?? UI.common.unknownNode}`}
+              subtitle={postSubtitle(post)}
               keywords={postKeywords(post)}
               accessories={[
                 ...(post.is_pinned
@@ -399,14 +461,14 @@ export default function BrowsePostsCommand() {
                   : []),
                 {
                   icon: Icon.SpeechBubble,
-                  text: String(post.comment_count ?? 0),
+                  text: formatCount(post.comment_count ?? 0, countColumnWidth),
                   tooltip: UI.common.comments,
                 },
                 ...(typeof post.views === "number"
                   ? [
                       {
                         icon: Icon.Eye,
-                        text: String(post.views),
+                        text: formatCount(post.views, countColumnWidth),
                         tooltip: UI.common.views,
                       },
                     ]
