@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Detail,
+  environment,
   Icon,
   Keyboard,
   showToast,
@@ -22,12 +23,14 @@ import {
   commentFloorLabel,
   commentReactions,
   commentRoleTags,
-  formatDate,
+  formatRelativeTime,
   renderMention,
   renderAvatar,
   renderAuthorMarkdown,
+  renderCapsulePill,
   renderMarkdown,
   renderReactionBar,
+  renderRewardBar,
 } from "../lib/format";
 import type { AuthState } from "../lib/use-auth";
 import { UI } from "../lib/strings";
@@ -88,6 +91,20 @@ function commentFloorNumber(comment: CommentItem): number | undefined {
 function commentTimestamp(comment: CommentItem): number {
   const timestamp = Date.parse(comment.created_at);
   return Number.isNaN(timestamp) ? Number.POSITIVE_INFINITY : timestamp;
+}
+
+function topLevelFloor(floorPath: string): string {
+  return floorPath.split(".")[0] || "?";
+}
+
+function renderFloorLabel(floorPath: string): string {
+  return renderCapsulePill(`${topLevelFloor(floorPath)}楼`, {
+    align: "right",
+    textColor: environment.appearance === "dark" ? "#ffffff" : "#000000",
+    fontSize: 13,
+    fontWeight: 400,
+    transparent: true,
+  });
 }
 
 function compareChildComments(a: OrderedComment, b: OrderedComment): number {
@@ -249,6 +266,9 @@ function collectAvatarUrls(state: CommentsState): string[] {
     if (!comment?.id || seen.has(comment.id)) return;
     seen.add(comment.id);
     if (comment.author?.avatar_url) urls.add(comment.author.avatar_url);
+    for (const reward of comment.rewards ?? []) {
+      if (reward.user?.avatar_url) urls.add(reward.user.avatar_url);
+    }
     for (const child of comment.children ?? []) walk(child);
   };
 
@@ -299,7 +319,7 @@ function renderCommentTree(
   avatarSources: Record<string, string>,
   postAuthorId?: string,
   parentAuthor?: string,
-): { markdown: string; count: number } {
+): string {
   const { comment, depth, floorPath, isPinned } = node;
 
   const showIdentity = !comment.is_deleted && !comment.alias_id;
@@ -308,10 +328,11 @@ function renderCommentTree(
     tags: commentRoleTags(comment, postAuthorId),
     showIcons: showIdentity,
   });
-  const floor = ` · ${commentFloorLabel(floorPath)}`;
   const avatarUrl = comment.author?.avatar_url;
   const avatarSource = avatarUrl ? avatarSources[avatarUrl] : undefined;
-  const header = `${renderAvatar(comment.author, 20, avatarSource)} ${isPinned ? "📌 " : ""}${author} _${formatDate(comment.created_at)}_${floor}`;
+  const timeLabel = formatRelativeTime(comment.created_at);
+  const floorLabel = depth === 0 ? ` ${renderFloorLabel(floorPath)}` : "";
+  const header = `${renderAvatar(comment.author, 20, avatarSource)} ${isPinned ? "📌 " : ""}${author} ｜ ${timeLabel}${floorLabel}`;
   const content = comment.content?.trim();
   const hasContentMention = Boolean(content?.startsWith("@"));
   const replyTarget =
@@ -337,11 +358,16 @@ function renderCommentTree(
   }
 
   if (!comment.is_deleted) {
-    body += `\n\n${renderReactionBar(commentReactions(comment))}`;
+    const interactionRow = [
+      renderReactionBar(commentReactions(comment)),
+      renderRewardBar(comment.rewards, avatarSources),
+    ]
+      .filter(Boolean)
+      .join("  ");
+    if (interactionRow) body += `\n\n${interactionRow}`;
   }
 
   let block = `${header}\n\n${body}`;
-  let count = 1;
 
   const children = node.children
     .map((child) =>
@@ -353,16 +379,10 @@ function renderCommentTree(
         comment.author?.username,
       ),
     )
-    .filter((result) => result.markdown);
-
-  for (const child of children) {
-    count += child.count;
-  }
+    .filter(Boolean);
 
   if (children.length > 0) {
-    const childrenMarkdown = children
-      .map((child) => child.markdown)
-      .join("\n\n");
+    const childrenMarkdown = children.join("\n\n");
     block += `\n\n${
       depth < MAX_VISIBLE_LEVELS - 1
         ? quoteBlock(childrenMarkdown)
@@ -370,7 +390,7 @@ function renderCommentTree(
     }`;
   }
 
-  return { markdown: block, count };
+  return block;
 }
 
 function buildCommentsMarkdown(
@@ -382,21 +402,22 @@ function buildCommentsMarkdown(
 ): string {
   const attribution = UI.comments.attribution(postUrl);
   const sections: string[] = [];
-  let total = 0;
 
   for (const root of roots) {
-    const result = renderCommentTree(root, emojis, avatarSources, postAuthorId);
-    if (result.markdown) {
-      sections.push(result.markdown);
-      total += result.count;
-    }
+    const markdown = renderCommentTree(
+      root,
+      emojis,
+      avatarSources,
+      postAuthorId,
+    );
+    if (markdown) sections.push(markdown);
   }
 
-  if (total === 0) {
+  if (sections.length === 0) {
     return `${UI.comments.noneMarkdown}\n\n---\n\n${attribution}`;
   }
 
-  return `${UI.comments.totalHeading(total)}\n\n${sections.join("\n\n---\n\n")}\n\n---\n\n${attribution}`;
+  return `${sections.join("\n\n---\n\n")}\n\n---\n\n${attribution}`;
 }
 
 function buildCommentsPlainText(

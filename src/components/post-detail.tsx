@@ -26,7 +26,7 @@ import {
   accessGuardLabel,
   authorLabel,
   authorRoleTag,
-  formatDate,
+  formatRelativeTime,
   postPath,
   postTypeLabel,
   postUrl,
@@ -82,7 +82,8 @@ ${UI.post.accessDenied}${attribution}`;
 
   const content = post.content?.trim();
   const body = content ? renderMarkdown(content, emojis) : UI.post.emptyContent;
-  const reactions = `\n\n${renderReactionBar(post.reactions_summary)}`;
+  const reactionPills = renderReactionBar(post.reactions_summary);
+  const reactions = reactionPills ? `\n\n${reactionPills}` : "";
   return `# ${title}\n\n${body}${reactions}${attribution}`;
 }
 
@@ -261,7 +262,7 @@ export function PostDetailView({
       ) : null}
       <Detail.Metadata.Label
         title={UI.post.metadataPublished}
-        text={formatDate(post.created_at)}
+        text={formatRelativeTime(post.created_at)}
         icon={Icon.Clock}
       />
       <Detail.Metadata.Label

@@ -1,3 +1,5 @@
+import { environment } from "@raycast/api";
+
 import type {
   AccessGuard,
   CommentItem,
@@ -6,6 +8,7 @@ import type {
   Emoji,
   EquippedBadge,
   PostSummary,
+  RewardRecord,
 } from "./api";
 import { UI } from "./strings";
 
@@ -107,6 +110,63 @@ export function formatDate(value: string | undefined): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+function padTimePart(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function isSameLocalDay(left: Date, right: Date): boolean {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  );
+}
+
+function formatLocalDate(date: Date): string {
+  return `${date.getFullYear()}-${padTimePart(date.getMonth() + 1)}-${padTimePart(date.getDate())}`;
+}
+
+export function formatRelativeTime(
+  value: string | undefined,
+  now = new Date(),
+): string {
+  if (!value) return UI.common.unknown;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  const diffMilliseconds = now.getTime() - date.getTime();
+  if (diffMilliseconds <= 0) {
+    return diffMilliseconds <= -86_400_000
+      ? formatLocalDate(date)
+      : UI.time.justNow;
+  }
+
+  const diffSeconds = Math.floor(diffMilliseconds / 1_000);
+  if (diffSeconds < 60) return UI.time.secondsAgo;
+
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (isSameLocalDay(date, yesterday)) {
+    return UI.time.yesterday(
+      `${padTimePart(date.getHours())}:${padTimePart(date.getMinutes())}`,
+    );
+  }
+
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return UI.time.minutesAgo(Math.max(1, diffMinutes));
+
+  const diffHours = Math.floor(diffSeconds / 3_600);
+  if (diffHours < 24) return UI.time.hoursAgo(diffHours);
+
+  const diffDays = Math.floor(diffSeconds / 86_400);
+  if (diffDays < 30) return UI.time.daysAgo(diffDays);
+
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffMonths < 12) return UI.time.monthsAgo(diffMonths);
+
+  return formatLocalDate(date);
 }
 
 export function postTypeLabel(type: string | undefined): string {
@@ -230,7 +290,7 @@ export function commentReactions(comment: CommentItem) {
 }
 
 export function commentFloorLabel(floorPath: string | undefined): string {
-  return floorPath ? `#${floorPath}` : "#?";
+  return floorPath || "?";
 }
 
 export function commentPreview(comment: CommentItem): string {
@@ -363,6 +423,54 @@ function renderAuthorIcons(author: AuthorLike): string {
   return icons.length > 0 ? ` ${icons.join(" ")}` : "";
 }
 
+function capsuleWidth(label: string, fontSize: number): number {
+  const textWidth = Array.from(label).reduce((width, character) => {
+    if (character === "\uFE0F" || character === "\u200D") return width;
+    if (
+      character === " " ||
+      character === "." ||
+      character === ":" ||
+      character === "|"
+    ) {
+      return width + 3.5;
+    }
+    if (character === "#") return width + 6.5;
+    if (/[0-9]/.test(character)) return width + 6.2;
+    if (/[A-Z]/.test(character)) return width + 6.8;
+    if (/[a-z]/.test(character)) return width + 6;
+    if (/\p{Extended_Pictographic}/u.test(character)) return width + 12;
+    return width + 11;
+  }, 0);
+  return Math.ceil(textWidth * (fontSize / 11) + 12);
+}
+
+export function renderCapsulePill(
+  label: string,
+  options: {
+    align?: "absmiddle" | "right";
+    textColor?: string;
+    transparent?: boolean;
+    fontSize?: number;
+    fontWeight?: number;
+  } = {},
+): string {
+  const fontSize = options.fontSize ?? 11;
+  const fontWeight = options.fontWeight ?? 600;
+  const width = capsuleWidth(label, fontSize);
+  const height = fontSize + 7;
+  const align = options.align ?? "absmiddle";
+  const floatStyle = align === "right" ? "float:right;" : "";
+  const capsuleBackground = "#D5D1EA";
+  const capsuleTextColor = "#8023FF";
+  const background = options.transparent
+    ? ""
+    : `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="${(height - 1) / 2}" fill="${capsuleBackground}"/>`;
+  const textColor = options.textColor ?? capsuleTextColor;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${background}<text x="${width / 2}" y="${height - 5.5}" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Apple Color Emoji','Segoe UI Emoji',sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" fill="${textColor}">${escapeHtml(label)}</text></svg>`;
+  const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  return `<img src="${source}" width="${width}" height="${height}" alt="${escapeHtml(label)}" align="${align}" style="width:${width}px;height:${height}px;object-fit:contain;${floatStyle}" />`;
+}
+
 export function renderAuthorMarkdown(
   author: AuthorLike | null | undefined,
   options: {
@@ -375,15 +483,17 @@ export function renderAuthorMarkdown(
 
   const icons = options.showIcons === false ? "" : renderAuthorIcons(author);
   const parts = [`**${author.username}**${icons}`];
-
-  if (options.tags?.length) {
-    parts.push(options.tags.join(" · "));
+  const identityLabels = [
+    ...(options.tags ?? []),
+    ...(options.includeLevel && typeof author.level === "number"
+      ? [`Lv.${author.level}`]
+      : []),
+  ];
+  if (identityLabels.length > 0) {
+    return `${parts[0]} ｜ ${renderCapsulePill(identityLabels.join(" | "))}`;
   }
-  if (options.includeLevel && typeof author.level === "number") {
-    parts.push(`Lv.${author.level}`);
-  }
 
-  return parts.join(" · ");
+  return parts.join(" ");
 }
 
 export function commentRoleTags(
@@ -420,6 +530,79 @@ export function renderReactionPills(
 export function renderReactionBar(
   reactions: CommentReaction[] | null | undefined,
 ): string {
-  const pills = renderReactionPills(reactions);
-  return UI.format.reactionBar(pills);
+  return renderReactionPills(reactions);
+}
+
+export function renderRewardBar(
+  rewards: RewardRecord[] | null | undefined,
+  avatarSources: Record<string, string>,
+  now = new Date(),
+): string {
+  const visibleRewards = (rewards ?? []).filter(
+    (reward) => reward && (reward.user || typeof reward.amount === "number"),
+  );
+  if (visibleRewards.length === 0) return "";
+
+  const total = visibleRewards.reduce(
+    (sum, reward) =>
+      sum + (typeof reward.amount === "number" ? reward.amount : 0),
+    0,
+  );
+  const amount =
+    total > 0 ? new Intl.NumberFormat(UI.locale).format(total) : "";
+  const amountWidth = Array.from(amount).reduce((width, character) => {
+    return width + (character === "," ? 3 : 7);
+  }, 0);
+  const textWidth = amount ? amountWidth : 0;
+  const shownRewards = visibleRewards.slice(0, 20);
+  const avatarSize = 18;
+  const avatarStep = 12;
+  const avatarsWidth =
+    avatarSize + Math.max(0, shownRewards.length - 1) * avatarStep;
+  const paddingLeft = 3;
+  const paddingRight = 7;
+  const gap = 4;
+  const textGap = amount ? gap : 0;
+  const width = Math.max(
+    amount ? 48 : 28,
+    paddingLeft + avatarsWidth + textGap + textWidth + paddingRight,
+  );
+  const textX = paddingLeft + avatarsWidth + textGap;
+
+  const avatars = shownRewards
+    .map((reward, index) => {
+      const author = reward.user ?? { username: UI.common.anonymous };
+      const avatarUrl = author.avatar_url;
+      const source =
+        (avatarUrl ? avatarSources[avatarUrl] : undefined) ??
+        fallbackAvatarUrl(author.username ?? "");
+      const x = paddingLeft + index * avatarStep;
+      return `<circle cx="${x + avatarSize / 2}" cy="11" r="9.5" fill="#ffffff" fill-opacity="0.9"/><image href="${escapeHtml(source)}" xlink:href="${escapeHtml(source)}" x="${x}" y="2" width="${avatarSize}" height="${avatarSize}" preserveAspectRatio="xMidYMid slice"/>`;
+    })
+    .join("");
+
+  const rewardTitle = visibleRewards
+    .map((reward) => {
+      const username = reward.user?.username ?? UI.common.anonymous;
+      const details = [
+        `@${username}`,
+        typeof reward.amount === "number"
+          ? `+${reward.amount} 金币`
+          : undefined,
+        reward.created_at
+          ? formatRelativeTime(reward.created_at, now)
+          : undefined,
+      ].filter((value): value is string => Boolean(value));
+      return details.join(" · ");
+    })
+    .join("；");
+
+  const rewardBackground =
+    environment.appearance === "dark" ? "#123B32" : "#A8EDD1";
+  const rewardTextColor =
+    environment.appearance === "dark" ? "#00D290" : "#006B4A";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="22" viewBox="0 0 ${width} 22"><rect x="0.5" y="0.5" width="${width - 1}" height="21" rx="10.5" fill="${rewardBackground}"/>${avatars}${amount ? `<text x="${textX}" y="15" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="12" font-weight="600" fill="${rewardTextColor}">${escapeHtml(amount)}</text>` : ""}</svg>`;
+  const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  const alt = amount || "打赏";
+  return `\u200B<img src="${source}" width="${width}" height="22" alt="${escapeHtml(alt)}" title="${escapeHtml(rewardTitle)}" align="absmiddle" style="display:inline-block;width:${width}px;height:22px;object-fit:contain;vertical-align:middle;" />`;
 }

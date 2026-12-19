@@ -47,9 +47,17 @@ interface RewardFormValues {
 }
 
 const pendingIdempotencyKeys = new Map<string, string>();
+const MAX_TARGET_LABEL_LENGTH = 36;
 
 function createIdempotencyKey(): string {
   return randomUUID().replace(/-/g, "");
+}
+
+function truncateTargetLabel(label: string): string {
+  const normalized = label.replace(/\s+/g, " ").trim();
+  const characters = Array.from(normalized);
+  if (characters.length <= MAX_TARGET_LABEL_LENGTH) return normalized;
+  return `${characters.slice(0, MAX_TARGET_LABEL_LENGTH - 1).join("")}…`;
 }
 
 function wait(milliseconds: number): Promise<void> {
@@ -247,6 +255,7 @@ export function RewardForm({
       ? UI.common.coins(balance)
       : (balanceError ??
         (isBalanceLoading ? UI.rewards.loadingBalance : UI.common.unknown));
+  const targetLabel = truncateTargetLabel(target.label);
 
   return (
     <Form
@@ -268,7 +277,7 @@ export function RewardForm({
         </ActionPanel>
       }
     >
-      <Form.Description title={UI.rewards.targetLabel} text={target.label} />
+      <Form.Description title={UI.rewards.targetLabel} text={targetLabel} />
       <Form.Description title={UI.rewards.balanceLabel} text={balanceText} />
       <Form.TextField
         id="amount"
