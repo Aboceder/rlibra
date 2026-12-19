@@ -7,11 +7,53 @@ const AVATAR_SIZE = 20;
 const FETCH_SIZE = 40;
 const REQUEST_TIMEOUT_MS = 5_000;
 const MAX_AVATAR_BYTES = 512 * 1024;
+const MAX_MEMORY_ENTRIES = 200;
+const MAX_MEMORY_BYTES = 5 * 1024 * 1024;
 const CONCURRENCY = 4;
 const R2_HOST = "r2.2libra.com";
 
 const cache = new Cache({ namespace: "rlibra-avatars" });
-const memory = new Map<string, string>();
+interface MemoryCacheEntry {
+  value: string;
+  bytes: number;
+}
+
+const memory = new Map<string, MemoryCacheEntry>();
+let memoryBytes = 0;
+
+function approximateBytes(value: string): number {
+  return value.length * 2;
+}
+
+function deleteMemoryEntry(url: string): void {
+  const entry = memory.get(url);
+  if (!entry) return;
+  memory.delete(url);
+  memoryBytes = Math.max(0, memoryBytes - entry.bytes);
+}
+
+function getMemoryAvatar(url: string): string | undefined {
+  const entry = memory.get(url);
+  if (!entry) return undefined;
+  memory.delete(url);
+  memory.set(url, entry);
+  return entry.value;
+}
+
+function setMemoryAvatar(url: string, value: string): void {
+  deleteMemoryEntry(url);
+  const bytes = approximateBytes(value);
+  if (bytes > MAX_MEMORY_BYTES) return;
+
+  memory.set(url, { value, bytes });
+  memoryBytes += bytes;
+
+  while (memory.size > MAX_MEMORY_ENTRIES || memoryBytes > MAX_MEMORY_BYTES) {
+    const oldest = memory.keys().next().value;
+    if (oldest === undefined) break;
+    deleteMemoryEntry(oldest);
+  }
+}
 
 function cacheKey(url: string): string {
   return Buffer.from(url).toString("base64url");
@@ -109,13 +151,13 @@ export function getCachedAvatar(
 ): string | undefined {
   if (!url) return undefined;
 
-  const cachedInMemory = memory.get(url);
+  const cachedInMemory = getMemoryAvatar(url);
   if (cachedInMemory) return cachedInMemory;
 
   try {
     const cached = cache.get(cacheKey(url));
     if (!cached) return undefined;
-    memory.set(url, cached);
+    setMemoryAvatar(url, cached);
     return cached;
   } catch {
     return undefined;
@@ -146,7 +188,7 @@ export async function loadCircularAvatars(
       const loaded = await loadOne(url, signal);
       if (!loaded) continue;
 
-      memory.set(url, loaded);
+      setMemoryAvatar(url, loaded);
       try {
         cache.set(cacheKey(url), loaded);
       } catch {
