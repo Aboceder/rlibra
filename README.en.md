@@ -110,16 +110,16 @@ Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current
 
 ## Development
 
-Requires Node.js and pnpm.
+Requires Node.js and npm.
 
 ```bash
-pnpm install
-pnpm run dev
-pnpm run build
-pnpm run lint
+npm install
+npm run dev
+npm run build
+npm run lint
 ```
 
-Run `pnpm run build` before submitting changes to verify the distribution build and TypeScript checks.
+Run `npm run build` before submitting changes to verify the distribution build and TypeScript checks.
 
 ### Technical notes
 

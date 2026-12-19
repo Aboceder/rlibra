@@ -119,7 +119,7 @@ export const UI = {
     rewardedAmount: (amount: number) => `已打赏 ${amount} 金币`,
   },
   reactions: {
-    submenu: "表态",
+    submenu: "表态…",
     activeTitle: (emoji: string) => `${emoji}（已表态，再次选择将取消）`,
     inactiveTitle: (emoji: string, coins: number, authorReward: number) =>
       `${emoji}（-${coins} 金币${authorReward > 0 ? `，作者 +${authorReward} 金币` : ""}）`,
