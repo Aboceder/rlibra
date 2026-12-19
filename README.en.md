@@ -15,7 +15,7 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 - **Anonymous access**: browse public posts and comments without creating an API key or configuring credentials.
 - **Multiple feeds**: switch between Latest, 24-hour Popular, and 7-day Popular.
 - **Full-site search**: enter at least two characters to search 2Libra posts. Results paginate automatically.
-- **Post details**: view Markdown content, images, emoji shortcodes, author badges, node details, tags, view counts, and access restrictions.
+- **Unified details**: read the post and its comments in one continuous Markdown view, including images, emoji shortcodes, author badges, node details, tags, view counts, and access restrictions.
 - **Threaded comments**: read pinned comments and nested replies with floor references, linked user mentions, circular avatars, and reaction summaries.
 - **Optional 2Libra sign-in**: authenticate through OAuth 2.0 with PKCE using a local loopback callback. No backend service or client secret is required.
 - **Reactions**: react to posts and comments after signing in. Each action shows its coin cost and requires confirmation.
@@ -24,9 +24,9 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 
 ## Commands
 
-| Command      | Description                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| Browse Posts | Browse 2Libra feeds and search results, open post and comment details, and use signed-in interaction actions. |
+| Command      | Description                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Browse Posts | Browse 2Libra feeds and search results, read posts and comments in one detail view, and use unified signed-in reactions and rewards. |
 
 ## Setup
 
@@ -34,8 +34,8 @@ No API key, client ID, or additional configuration is required.
 
 1. Open Raycast and run **Browse Posts**.
 2. Clear the search field to browse feeds, or enter at least two characters to search 2Libra.
-3. Select a post to open its details, then open the comment thread when you want to read or interact with comments.
-4. Open the Action Panel and choose the 2Libra sign-in action when you want to react or reward.
+3. Select a post to read its content and comments in the same detail view.
+4. To react or reward, open the Action Panel, choose **React / Reward…**, then select the post or a comment from the unified list.
 
 ### Anonymous and signed-in behavior
 

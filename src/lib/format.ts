@@ -322,10 +322,10 @@ export function commentParentPreview(comment: CommentItem): string | undefined {
   );
 }
 
-export function commentReactionSummary(comment: CommentItem): string {
-  const reactions = commentReactions(comment);
-  if (reactions.length === 0) return UI.common.none;
-
+export function reactionSummary(
+  reactions: CommentReaction[] | undefined,
+): string {
+  if (!reactions || reactions.length === 0) return UI.common.none;
   return reactions
     .map((reaction) => {
       const count =
@@ -333,6 +333,10 @@ export function commentReactionSummary(comment: CommentItem): string {
       return `${reaction.emoji ?? "•"}${count}`;
     })
     .join(" · ");
+}
+
+export function commentReactionSummary(comment: CommentItem): string {
+  return reactionSummary(commentReactions(comment));
 }
 
 const HTML_ESCAPES: Record<string, string> = {

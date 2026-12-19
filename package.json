@@ -20,7 +20,7 @@
       "name": "browse-posts",
       "title": "Browse Posts",
       "subtitle": "Rlibra",
-      "description": "浏览 2Libra 热门帖子，搜索全站帖子，并查看帖子与评论详情。",
+      "description": "浏览 2Libra 热门帖子，搜索全站帖子，在同一详情页阅读评论，并统一表态或打赏。",
       "mode": "view"
     }
   ],

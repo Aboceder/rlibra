@@ -1,22 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  Keyboard,
-  showToast,
-  Toast,
-} from "@raycast/api";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-import {
-  type CommentItem,
-  type Emoji,
-  describeError,
-  getReplies,
-} from "../lib/api";
-import { getCachedAvatar, loadCircularAvatars } from "../lib/avatars";
-import { loadEmojis } from "../lib/emojis";
+import { type CommentItem, type Emoji, getReplies } from "../lib/api";
 import {
   authorLabel,
   commentFloorLabel,
@@ -32,26 +14,12 @@ import {
   renderReactionBar,
   renderRewardBar,
 } from "../lib/format";
-import type { AuthState } from "../lib/use-auth";
 import { UI } from "../lib/strings";
-import { CommentInteractionsView } from "./comment-interactions";
-import { FullscreenLoadingView } from "./fullscreen-loading";
 
 const PAGE_LIMIT = 100;
 const MAX_VISIBLE_LEVELS = 3;
 const MARKDOWN_BLOCK_START =
   /^(?:#{1,6}(?:\s|$)|[-*+]\s|\d+\.\s|>|```|~~~|(?:\*{3,}|_{3,}|-{3,})(?:\s|$))/;
-
-interface CommentListProps {
-  auth: AuthState;
-  shortId: string;
-  postUrl: string;
-  postPath: string;
-  commentCount?: number;
-  nodeEmojis: string[];
-  nodeId?: string;
-  postAuthorId?: string;
-}
 
 export interface FlattenedComment {
   comment: CommentItem;
@@ -60,11 +28,11 @@ export interface FlattenedComment {
   isPinned: boolean;
 }
 
-interface CommentDisplayNode extends FlattenedComment {
+export interface CommentDisplayNode extends FlattenedComment {
   children: CommentDisplayNode[];
 }
 
-interface CommentsState {
+export interface CommentsState {
   items: CommentItem[];
   pinned: CommentItem[];
 }
@@ -141,7 +109,7 @@ function compareRootComments(a: RootComment, b: RootComment): number {
   return a.order - b.order;
 }
 
-function buildCommentDisplayTree(
+export function buildCommentDisplayTree(
   items: CommentItem[],
   pinned: CommentItem[],
 ): CommentDisplayNode[] {
@@ -226,7 +194,9 @@ function buildCommentDisplayTree(
   return roots;
 }
 
-function flattenDisplayTree(nodes: CommentDisplayNode[]): FlattenedComment[] {
+export function flattenDisplayTree(
+  nodes: CommentDisplayNode[],
+): FlattenedComment[] {
   const result: FlattenedComment[] = [];
 
   const walk = (node: CommentDisplayNode) => {
@@ -243,13 +213,6 @@ function flattenDisplayTree(nodes: CommentDisplayNode[]): FlattenedComment[] {
   return result;
 }
 
-function flattenComments(
-  items: CommentItem[],
-  pinned: CommentItem[],
-): FlattenedComment[] {
-  return flattenDisplayTree(buildCommentDisplayTree(items, pinned));
-}
-
 function mergeComments(
   previous: CommentItem[],
   next: CommentItem[],
@@ -258,7 +221,7 @@ function mergeComments(
   return [...previous, ...next.filter((comment) => !seen.has(comment.id))];
 }
 
-function collectAvatarUrls(state: CommentsState): string[] {
+export function collectCommentAvatarUrls(state: CommentsState): string[] {
   const urls = new Set<string>();
   const seen = new Set<string>();
 
@@ -277,7 +240,7 @@ function collectAvatarUrls(state: CommentsState): string[] {
   return [...urls];
 }
 
-async function fetchAllReplies(
+export async function fetchAllReplies(
   shortId: string,
   signal?: AbortSignal,
 ): Promise<CommentsState> {
@@ -395,14 +358,12 @@ function renderCommentTree(
   return block;
 }
 
-function buildCommentsMarkdown(
+export function buildCommentsMarkdown(
   roots: CommentDisplayNode[],
   emojis: Emoji[],
   avatarSources: Record<string, string>,
-  postUrl: string,
   postAuthorId?: string,
 ): string {
-  const attribution = UI.comments.attribution(postUrl);
   const sections: string[] = [];
 
   for (const root of roots) {
@@ -415,14 +376,12 @@ function buildCommentsMarkdown(
     if (markdown) sections.push(markdown);
   }
 
-  if (sections.length === 0) {
-    return `${UI.comments.noneMarkdown}\n\n---\n\n${attribution}`;
-  }
+  if (sections.length === 0) return UI.comments.noneMarkdown;
 
-  return `${sections.join("\n\n---\n\n")}\n\n---\n\n${attribution}`;
+  return sections.join("\n\n---\n\n");
 }
 
-function buildCommentsPlainText(
+export function buildCommentsPlainText(
   flattened: FlattenedComment[],
   postAuthorId?: string,
 ): string {
@@ -437,220 +396,4 @@ function buildCommentsPlainText(
       return `${header}\n${content}`;
     })
     .join("\n\n");
-}
-
-export function CommentListView({
-  auth,
-  shortId,
-  postUrl,
-  postPath,
-  commentCount,
-  nodeEmojis,
-  nodeId,
-  postAuthorId,
-}: CommentListProps) {
-  const [comments, setComments] = useState<CommentsState>({
-    items: [],
-    pinned: [],
-  });
-  const [avatarSources, setAvatarSources] = useState<Record<string, string>>(
-    {},
-  );
-  const [emojis, setEmojis] = useState<Emoji[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [reloadKey, setReloadKey] = useState(0);
-  const latestRequest = useRef(0);
-  const commentsRef = useRef(comments);
-
-  useEffect(() => {
-    commentsRef.current = comments;
-  }, [comments]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    loadEmojis(controller.signal)
-      .then(setEmojis)
-      .catch(() => {
-        // Keep raw emoji shortcodes if the emoji mapping fails to load.
-      });
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const requestId = ++latestRequest.current;
-
-    setIsLoading(true);
-    setError(undefined);
-
-    fetchAllReplies(shortId, controller.signal)
-      .then((result) => {
-        if (requestId !== latestRequest.current) return;
-        setComments(result);
-      })
-      .catch((reason: unknown) => {
-        if (controller.signal.aborted || requestId !== latestRequest.current) {
-          return;
-        }
-        const message = describeError(reason);
-        const hasExistingComments =
-          commentsRef.current.items.length > 0 ||
-          commentsRef.current.pinned.length > 0;
-        if (hasExistingComments) {
-          void showToast({
-            style: Toast.Style.Failure,
-            title: UI.comments.refreshFailed,
-            message,
-          });
-          return;
-        }
-        setError(message);
-      })
-      .finally(() => {
-        if (requestId === latestRequest.current) setIsLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [shortId, reloadKey]);
-
-  useEffect(() => {
-    const urls = collectAvatarUrls(comments);
-    if (urls.length === 0) return;
-
-    const controller = new AbortController();
-    let cancelled = false;
-    loadCircularAvatars(urls, controller.signal)
-      .then((loaded) => {
-        if (cancelled || Object.keys(loaded).length === 0) return;
-        setAvatarSources((previous) => ({ ...previous, ...loaded }));
-      })
-      .catch(() => {
-        // Keep initial-based fallback avatars if avatar loading fails.
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [comments]);
-
-  const refresh = useCallback(() => {
-    setReloadKey((value) => value + 1);
-  }, []);
-
-  const reloadLatestComments = useCallback(async () => {
-    const result = await fetchAllReplies(shortId);
-    setComments(result);
-    return flattenComments(result.items, result.pinned);
-  }, [shortId]);
-
-  const displayComments = useMemo(
-    () => buildCommentDisplayTree(comments.items, comments.pinned),
-    [comments.items, comments.pinned],
-  );
-
-  const flattened = useMemo(
-    () => flattenDisplayTree(displayComments),
-    [displayComments],
-  );
-
-  const resolvedAvatarSources = useMemo(() => {
-    const result: Record<string, string> = {};
-    for (const url of collectAvatarUrls(comments)) {
-      const source = avatarSources[url] ?? getCachedAvatar(url);
-      if (source) result[url] = source;
-    }
-    return result;
-  }, [avatarSources, comments]);
-
-  const markdown = useMemo(() => {
-    if (error) return UI.comments.loadFailed(error);
-    return buildCommentsMarkdown(
-      displayComments,
-      emojis,
-      resolvedAvatarSources,
-      postUrl,
-      postAuthorId,
-    );
-  }, [
-    displayComments,
-    emojis,
-    error,
-    postAuthorId,
-    postUrl,
-    resolvedAvatarSources,
-  ]);
-
-  const navigationTitle = UI.comments.navigationTitle(commentCount);
-
-  const plainText = useMemo(
-    () => buildCommentsPlainText(flattened, postAuthorId),
-    [flattened, postAuthorId],
-  );
-
-  if (isLoading && flattened.length === 0) {
-    return (
-      <FullscreenLoadingView
-        navigationTitle={navigationTitle}
-        title={UI.comments.loading}
-      />
-    );
-  }
-
-  return (
-    <Detail
-      isLoading={isLoading}
-      navigationTitle={navigationTitle}
-      markdown={markdown}
-      actions={
-        <ActionPanel>
-          {error ? (
-            <Action
-              title={UI.common.retry}
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={refresh}
-            />
-          ) : (
-            <Action
-              title={UI.common.refresh}
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={refresh}
-            />
-          )}
-          {auth.user && flattened.length > 0 ? (
-            <Action.Push
-              title={UI.comments.reactOrReward}
-              icon={Icon.Emoji}
-              target={
-                <CommentInteractionsView
-                  auth={auth}
-                  comments={flattened}
-                  nodeEmojis={nodeEmojis}
-                  nodeId={nodeId}
-                  postAuthorId={postAuthorId}
-                  postPath={postPath}
-                  onChanged={reloadLatestComments}
-                />
-              }
-            />
-          ) : null}
-          {flattened.length > 0 ? (
-            <Action.CopyToClipboard
-              title={UI.comments.copyAll}
-              content={plainText}
-              icon={Icon.CopyClipboard}
-            />
-          ) : null}
-          <Action.OpenInBrowser
-            title={UI.comments.openPost}
-            url={postUrl}
-            icon={Icon.Globe}
-          />
-        </ActionPanel>
-      }
-    />
-  );
 }
