@@ -5,6 +5,8 @@
   "description": "Browse 2Libra posts and comments, search posts across 2Libra, and react or reward content after signing in.",
   "icon": "icon.png",
   "author": "Aboceder",
+  "platforms": ["macOS", "Windows"],
+  "categories": ["News"],
   "license": "MIT",
   "keywords": [
     "2libra",
@@ -23,7 +25,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.6.1",
+    "@raycast/api": "^2.18.1",
     "undici": "^7.16.0"
   },
   "devDependencies": {
@@ -38,6 +40,7 @@
     "build": "ray build -e dist",
     "dev": "ray develop",
     "lint": "ray lint",
-    "fix-lint": "ray lint --fix"
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
   }
 }

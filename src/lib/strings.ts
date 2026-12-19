@@ -122,7 +122,7 @@ export const UI = {
     rewardedAmount: (amount: number) => `Rewarded ${amount} coins`,
   },
   reactions: {
-    submenu: "Reactions",
+    submenu: "Reactions…",
     activeTitle: (emoji: string) => `${emoji} (Reacted - Select to Remove)`,
     inactiveTitle: (emoji: string, coins: number, authorReward: number) =>
       `${emoji} (-${coins} Coins${authorReward > 0 ? `, Author +${authorReward}` : ""})`,

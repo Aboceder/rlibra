@@ -110,16 +110,16 @@ Rlibra 不会自动发帖、发表评论，也不会在后台执行任何金币�
 
 ## 开发
 
-需要 Node.js 与 pnpm。
+需要 Node.js 与 npm。
 
 ```bash
-pnpm install
-pnpm run dev
-pnpm run build
-pnpm run lint
+npm install
+npm run dev
+npm run build
+npm run lint
 ```
 
-提交改动前请运行 `pnpm run build`，以验证分发构建和 TypeScript 检查。
+提交改动前请运行 `npm run build`，以验证分发构建和 TypeScript 检查。
 
 ### 技术说明
 
