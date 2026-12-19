@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rlibra",
   "title": "Rlibra",
-  "description": "浏览 2Libra 帖子与评论，支持可选登录、表态与确认后打赏。",
+  "description": "Browse 2Libra posts and comments, search posts across 2Libra, and react or reward content after signing in.",
   "icon": "icon.png",
   "author": "Aboceder",
   "license": "MIT",
@@ -18,7 +18,7 @@
       "name": "browse-posts",
       "title": "Browse Posts",
       "subtitle": "Rlibra",
-      "description": "浏览 2Libra 公开帖子列表并查看详情。",
+      "description": "Browse popular 2Libra posts, search posts across 2Libra, and view post and comment details.",
       "mode": "view"
     }
   ],

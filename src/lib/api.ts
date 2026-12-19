@@ -6,6 +6,7 @@ import {
 } from "./auth";
 import { ApiError, parseEnvelope } from "./envelope";
 import { isAbortError, requestHttp } from "./http";
+import { UI } from "./strings";
 
 export { ApiError } from "./envelope";
 
@@ -235,7 +236,7 @@ async function request<T>(
   }
 
   if (authMode === "required" && !token) {
-    throw new ApiError("请先登录 2Libra", 401, "unauthorized");
+    throw new ApiError(UI.api.signInRequired, 401, "unauthorized");
   }
 
   try {
@@ -293,7 +294,7 @@ export async function getLatestPosts(
     { signal },
   );
   if (!result || !Array.isArray(result.posts)) {
-    throw new ApiError("帖子列表响应格式不符合预期", 0);
+    throw new ApiError(UI.api.invalidPostList, 0);
   }
   return result;
 }
@@ -314,7 +315,7 @@ export async function getHotPosts(
     { signal },
   );
   if (!result || !Array.isArray(result.posts)) {
-    throw new ApiError("帖子列表响应格式不符合预期", 0);
+    throw new ApiError(UI.api.invalidPostList, 0);
   }
   return result;
 }
@@ -336,7 +337,7 @@ export async function searchPosts(
     { signal },
   );
   if (!result || !Array.isArray(result.posts)) {
-    throw new ApiError("搜索结果响应格式不符合预期", 0);
+    throw new ApiError(UI.api.invalidSearch, 0);
   }
   return result;
 }
@@ -350,7 +351,7 @@ export async function getPost(
     { signal },
   );
   if (!post) {
-    throw new ApiError("帖子不存在或不可见", 404, "not_found");
+    throw new ApiError(UI.api.postNotFound, 404, "not_found");
   }
   return post;
 }
@@ -370,10 +371,10 @@ export async function getReplies(
     { signal },
   );
   if (!result) {
-    throw new ApiError("评论不存在或当前不可见", 404, "not_found");
+    throw new ApiError(UI.api.commentNotFound, 404, "not_found");
   }
   if (!Array.isArray(result.items)) {
-    throw new ApiError("评论响应格式不符合预期", 0);
+    throw new ApiError(UI.api.invalidComments, 0);
   }
   return result;
 }
@@ -384,7 +385,7 @@ export async function getEmojis(signal?: AbortSignal): Promise<Emoji[]> {
     auth: "none",
   });
   if (!Array.isArray(emojis)) {
-    throw new ApiError("表情映射响应格式不符合预期", 0);
+    throw new ApiError(UI.api.invalidEmojiMap, 0);
   }
   return emojis;
 }
@@ -467,16 +468,15 @@ export async function getCoinBalance(signal?: AbortSignal): Promise<number> {
     auth: "required",
   });
   if (!result || typeof result.coins !== "number") {
-    throw new ApiError("金币余额响应格式不符合预期", 0);
+    throw new ApiError(UI.api.invalidBalance, 0);
   }
   return result.coins;
 }
 
 export function describeActionError(error: unknown): string {
-  if (error instanceof AuthExpiredError) return "登录已过期，请重新登录";
+  if (error instanceof AuthExpiredError) return UI.auth.expiredMessage;
   if (error instanceof ApiError && error.code === "insufficient_scope") {
-    const scopes = error.requiredScope?.join("、");
-    return `${error.message}。请退出登录后重新登录${scopes ? `以授权 ${scopes}` : "以更新授权"}`;
+    return UI.api.insufficientScope(error.message, error.requiredScope ?? []);
   }
   return describeError(error);
 }
@@ -489,11 +489,9 @@ export function describeError(error: unknown): string {
       error.requiredScope?.length
         ? `required_scope=${error.requiredScope.join(",")}`
         : undefined,
-    ].filter(Boolean);
-    return details.length
-      ? `${error.message}（${details.join("，")}）`
-      : error.message;
+    ].filter((detail): detail is string => Boolean(detail));
+    return UI.api.withDetails(error.message, details);
   }
   if (error instanceof Error) return error.message;
-  return "发生未知错误";
+  return UI.api.unknown;
 }

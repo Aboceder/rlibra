@@ -27,6 +27,7 @@ import {
   MAX_REWARD,
   MIN_REWARD,
 } from "../lib/rewards";
+import { UI } from "../lib/strings";
 
 export type RewardTarget =
   | { type: "post"; id: string; label: string }
@@ -119,35 +120,35 @@ export function RewardForm({
     if (isSelf) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "不能打赏自己的内容",
+        title: UI.rewards.cannotRewardSelf,
       });
       return false;
     }
     if (existingReward) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "你已经打赏过这份内容",
+        title: UI.rewards.alreadyRewarded,
       });
       return false;
     }
 
     const rawAmount = String(values.amount ?? "").trim();
     if (!/^\d+$/.test(rawAmount)) {
-      setAmountError(`请输入 ${MIN_REWARD}–${MAX_REWARD} 的整数`);
+      setAmountError(UI.rewards.integerError(MIN_REWARD, MAX_REWARD));
       return false;
     }
 
     const rewardAmount = Number(rawAmount);
     if (rewardAmount < MIN_REWARD || rewardAmount > MAX_REWARD) {
-      setAmountError(`金额范围为 ${MIN_REWARD}–${MAX_REWARD} 金币`);
+      setAmountError(UI.rewards.rangeError(MIN_REWARD, MAX_REWARD));
       return false;
     }
 
     if (balance === undefined) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "暂时无法确认余额",
-        message: "请刷新余额后重试",
+        title: UI.rewards.balanceUnavailableTitle,
+        message: UI.rewards.balanceUnavailableMessage,
       });
       return false;
     }
@@ -155,8 +156,8 @@ export function RewardForm({
     if (rewardAmount > balance) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "金币余额不足",
-        message: `当前余额 ${balance} 金币`,
+        title: UI.rewards.insufficientBalanceTitle,
+        message: UI.rewards.insufficientBalanceMessage(balance),
       });
       return false;
     }
@@ -164,14 +165,14 @@ export function RewardForm({
     actionLock.current = true;
     try {
       const confirmed = await confirmAlert({
-        title: "确认打赏",
-        message: `确认向${target.label}打赏 ${rewardAmount} 金币吗？\n\n金币支出不可撤销。`,
+        title: UI.rewards.confirmTitle,
+        message: UI.rewards.confirmMessage(target.label, rewardAmount),
         primaryAction: {
-          title: `打赏 ${rewardAmount} 金币`,
+          title: UI.rewards.confirmAction(rewardAmount),
           style: Alert.ActionStyle.Destructive,
         },
         dismissAction: {
-          title: "取消",
+          title: UI.rewards.cancel,
           style: Alert.ActionStyle.Cancel,
         },
       });
@@ -180,8 +181,8 @@ export function RewardForm({
       setIsSubmitting(true);
       const toast = await showToast({
         style: Toast.Style.Animated,
-        title: "正在打赏",
-        message: `${rewardAmount} 金币`,
+        title: UI.rewards.submitting,
+        message: UI.common.coins(rewardAmount),
       });
 
       const payload: RewardPayload =
@@ -212,7 +213,7 @@ export function RewardForm({
           .catch(() => undefined);
         succeeded = true;
         toast.style = Toast.Style.Success;
-        toast.title = `已打赏 ${rewardAmount} 金币`;
+        toast.title = UI.rewards.success(rewardAmount);
         toast.message = undefined;
       } catch (error) {
         if (
@@ -224,7 +225,7 @@ export function RewardForm({
           pendingIdempotencyKeys.delete(fingerprint);
         }
         toast.style = Toast.Style.Failure;
-        toast.title = "打赏失败";
+        toast.title = UI.rewards.failed;
         toast.message = describeActionError(error);
       }
 
@@ -243,22 +244,23 @@ export function RewardForm({
 
   const balanceText =
     balance !== undefined
-      ? `${balance} 金币`
-      : (balanceError ?? (isBalanceLoading ? "正在读取余额…" : "未知"));
+      ? UI.common.coins(balance)
+      : (balanceError ??
+        (isBalanceLoading ? UI.rewards.loadingBalance : UI.common.unknown));
 
   return (
     <Form
       isLoading={isBalanceLoading || isSubmitting}
-      navigationTitle="打赏"
+      navigationTitle={UI.rewards.navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm
-            title="确认打赏"
+            title={UI.rewards.confirmButton}
             icon={Icon.Gift}
             onSubmit={handleSubmit}
           />
           <Action
-            title="刷新余额"
+            title={UI.rewards.refreshBalance}
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={() => setBalanceReloadKey((value) => value + 1)}
@@ -266,20 +268,25 @@ export function RewardForm({
         </ActionPanel>
       }
     >
-      <Form.Description title="打赏对象" text={target.label} />
-      <Form.Description title="当前余额" text={balanceText} />
+      <Form.Description title={UI.rewards.targetLabel} text={target.label} />
+      <Form.Description title={UI.rewards.balanceLabel} text={balanceText} />
       <Form.TextField
         id="amount"
-        title="打赏金额"
-        placeholder={`${MIN_REWARD}–${MAX_REWARD}`}
+        title={UI.rewards.amountLabel}
+        placeholder={UI.rewards.amountPlaceholder(MIN_REWARD, MAX_REWARD)}
         value={amount}
         error={amountError}
-        info="由你填写金额；提交后会再次确认，金币支出不可撤销。"
+        info={UI.rewards.amountInfo}
         onChange={handleAmountChange}
       />
       <Form.Description
-        title="限制"
-        text={`单次 ${MIN_REWARD}–${MAX_REWARD} 金币；每人每日 ${DAILY_USER_SPEND_LIMIT}、每应用每日 ${DAILY_APP_SPEND_LIMIT}；达到额度后当日不可继续。`}
+        title={UI.rewards.limitsLabel}
+        text={UI.rewards.limitsDescription(
+          MIN_REWARD,
+          MAX_REWARD,
+          DAILY_USER_SPEND_LIMIT,
+          DAILY_APP_SPEND_LIMIT,
+        )}
       />
     </Form>
   );

@@ -9,6 +9,7 @@ import {
   logout as logoutFrom2Libra,
   subscribeAuthChange,
 } from "./auth";
+import { UI } from "./strings";
 
 export interface AuthState {
   user?: CurrentUser;
@@ -39,15 +40,15 @@ export function useAuth(): AuthState {
           setUser(undefined);
           void showToast({
             style: Toast.Style.Failure,
-            title: "登录已过期",
-            message: "请重新登录 2Libra",
+            title: UI.auth.expiredTitle,
+            message: UI.auth.expiredToastMessage,
           });
           return;
         }
         void showToast({
           style: Toast.Style.Failure,
-          title: "检查登录状态失败",
-          message: error instanceof Error ? error.message : "请稍后重试",
+          title: UI.auth.checkFailedTitle,
+          message: error instanceof Error ? error.message : UI.auth.tryLater,
         });
       })
       .finally(() => {
@@ -66,8 +67,8 @@ export function useAuth(): AuthState {
     setIsLoggingIn(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: "等待 2Libra 授权",
-      message: "请在浏览器中完成登录",
+      title: UI.auth.waitingTitle,
+      message: UI.auth.waitingMessage,
     });
 
     try {
@@ -78,8 +79,8 @@ export function useAuth(): AuthState {
       toast.message = undefined;
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = "登录失败";
-      toast.message = error instanceof Error ? error.message : "请稍后重试";
+      toast.title = UI.auth.loginFailedTitle;
+      toast.message = error instanceof Error ? error.message : UI.auth.tryLater;
     } finally {
       setIsLoggingIn(false);
     }
@@ -89,12 +90,15 @@ export function useAuth(): AuthState {
     try {
       await logoutFrom2Libra();
       setUser(undefined);
-      await showToast({ style: Toast.Style.Success, title: "已退出登录" });
+      await showToast({
+        style: Toast.Style.Success,
+        title: UI.auth.signedOutTitle,
+      });
     } catch (error) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "退出登录失败",
-        message: error instanceof Error ? error.message : "请稍后重试",
+        title: UI.auth.logoutFailedTitle,
+        message: error instanceof Error ? error.message : UI.auth.tryLater,
       });
     }
   }, []);

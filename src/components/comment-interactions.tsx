@@ -35,6 +35,7 @@ import {
   toggleReactionState,
 } from "../lib/reactions";
 import { findRewardByUser } from "../lib/rewards";
+import { UI } from "../lib/strings";
 import type { AuthState } from "../lib/use-auth";
 import type { FlattenedComment } from "./comment-list";
 import { confirmReactionAction, ReactionActions } from "./reaction-actions";
@@ -167,7 +168,9 @@ export function CommentInteractionsView({
       nodeId,
     };
     const isSelf = author.id === auth.user?.id;
-    const targetLabel = `评论（${commentLabel(comment, postAuthorId)}）`;
+    const targetLabel = UI.commentInteractions.targetLabel(
+      commentLabel(comment, postAuthorId),
+    );
 
     actionLock.current = true;
 
@@ -183,7 +186,7 @@ export function CommentInteractionsView({
 
       const toast = await showToast({
         style: Toast.Style.Animated,
-        title: "正在表态",
+        title: UI.reactions.adding,
         message: emoji,
       });
 
@@ -220,13 +223,15 @@ export function CommentInteractionsView({
         );
 
         toast.style = Toast.Style.Success;
-        toast.title = `${active ? "已表态" : "已取消表态"} ${emoji}`;
+        toast.title = active
+          ? UI.reactions.added(emoji)
+          : UI.reactions.removed(emoji);
         toast.message = undefined;
         void refreshItems().catch(() => undefined);
         pop();
       } catch (error) {
         toast.style = Toast.Style.Failure;
-        toast.title = "表态失败";
+        toast.title = UI.reactions.failed;
         toast.message = describeActionError(error);
         void refreshItems().catch(() => undefined);
       }
@@ -236,9 +241,15 @@ export function CommentInteractionsView({
   };
 
   return (
-    <List navigationTitle="评论表态 / 打赏" searchBarPlaceholder="搜索评论…">
+    <List
+      navigationTitle={UI.commentInteractions.navigationTitle}
+      searchBarPlaceholder={UI.commentInteractions.searchPlaceholder}
+    >
       {items.length === 0 ? (
-        <List.EmptyView icon={Icon.SpeechBubble} title="暂无可互动的评论" />
+        <List.EmptyView
+          icon={Icon.SpeechBubble}
+          title={UI.commentInteractions.empty}
+        />
       ) : (
         items.map(({ comment, isPinned }) => {
           const label = commentLabel(comment, postAuthorId);
@@ -276,7 +287,7 @@ export function CommentInteractionsView({
               title={`${isPinned ? "📌 " : ""}${label}`}
               subtitle={commentPreview(comment)}
               accessories={[
-                ...(reactionSummary !== "无"
+                ...(reactionSummary !== UI.common.none
                   ? [{ text: reactionSummary }]
                   : []),
                 ...(existingReward
@@ -284,8 +295,10 @@ export function CommentInteractionsView({
                       {
                         text:
                           existingReward.amount !== undefined
-                            ? `已打赏 ${existingReward.amount} 金币`
-                            : "已打赏",
+                            ? UI.commentInteractions.rewardedAmount(
+                                existingReward.amount,
+                              )
+                            : UI.commentInteractions.rewarded,
                       },
                     ]
                   : []),
@@ -313,14 +326,14 @@ export function CommentInteractionsView({
                   ) : null}
                   {canReward ? (
                     <Action.Push
-                      title="打赏"
+                      title={UI.commentInteractions.reward}
                       icon={Icon.Gift}
                       target={
                         <RewardForm
                           target={{
                             type: "comment",
                             id: comment.id,
-                            label: `评论（${label}）`,
+                            label: UI.commentInteractions.targetLabel(label),
                           }}
                           path={
                             commentInteractionPath(
@@ -342,7 +355,7 @@ export function CommentInteractionsView({
                   ) : null}
                   {!comment.is_deleted && comment.content ? (
                     <Action.CopyToClipboard
-                      title="复制评论"
+                      title={UI.commentInteractions.copyComment}
                       content={comment.content}
                       icon={Icon.CopyClipboard}
                     />

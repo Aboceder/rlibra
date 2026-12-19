@@ -43,6 +43,7 @@ import {
   toggleReactionState,
 } from "../lib/reactions";
 import { findRewardByUser } from "../lib/rewards";
+import { UI } from "../lib/strings";
 import type { AuthState } from "../lib/use-auth";
 import { AboutView } from "./about";
 import { CommentListView } from "./comment-list";
@@ -64,23 +65,23 @@ function isAbortError(error: unknown): boolean {
 }
 
 function buildMarkdown(post: PostDetailData, emojis: Emoji[]): string {
-  const title = post.title?.trim() || "（无标题）";
-  const attribution = `\n\n---\n\n内容来自 2Libra 用户，版权归原作者所有。原文链接：[在 2Libra 查看](${postUrl(post)})`;
+  const title = post.title?.trim() || UI.common.untitled;
+  const attribution = UI.post.attribution(postUrl(post));
 
   if (post.access_guard && post.access_guard.passed === false) {
     const heading =
       post.access_guard.type === "guardian" && !post.title?.trim()
-        ? "仅守护者可见"
+        ? UI.post.guardianOnlyHeading
         : title;
     return `# ${heading}
 
 > ${accessGuardLabel(post.access_guard)}
 
-当前访问状态不满足该限制，无法绕过。${attribution}`;
+${UI.post.accessDenied}${attribution}`;
   }
 
   const content = post.content?.trim();
-  const body = content ? renderMarkdown(content, emojis) : "_这篇帖子没有正文_";
+  const body = content ? renderMarkdown(content, emojis) : UI.post.emptyContent;
   const reactions = `\n\n${renderReactionBar(post.reactions_summary)}`;
   return `# ${title}\n\n${body}${reactions}${attribution}`;
 }
@@ -121,8 +122,8 @@ export function PostDetailView({
         } else if (!isAbortError(emojiResult.reason)) {
           void showToast({
             style: Toast.Style.Failure,
-            title: "表情加载失败",
-            message: "正文中的表情短码将原样显示",
+            title: UI.post.emojiLoadFailedTitle,
+            message: UI.post.emojiLoadFailedMessage,
           });
         }
       })
@@ -133,7 +134,8 @@ export function PostDetailView({
     return () => controller.abort();
   }, [shortId, reloadKey]);
 
-  const title = post?.title?.trim() || summary?.title?.trim() || "帖子详情";
+  const title =
+    post?.title?.trim() || summary?.title?.trim() || UI.post.detailsTitle;
   const hasTitle = Boolean(post?.title?.trim() || summary?.title?.trim());
   const url = post ? postUrl(post) : summary ? postUrl(summary) : SITE_URL;
   const commentCount = post?.comment_count ?? summary?.comment_count ?? 0;
@@ -149,7 +151,7 @@ export function PostDetailView({
   const basePost = post ?? summary;
   const path = basePost ? postPath(basePost) : "";
   const postTargetLabel = post
-    ? `帖子《${post.title.trim() || post.short_id}》`
+    ? UI.post.targetLabel(post.title.trim() || post.short_id)
     : "";
   const isSelf = Boolean(auth.user && post?.author?.id === auth.user.id);
   const isAnonymousAuthor = Boolean(post?.is_anonymous_author);
@@ -190,15 +192,15 @@ export function PostDetailView({
   );
 
   const markdown = useMemo(() => {
-    if (error) return `**加载失败**\n\n${error}`;
-    if (!post) return "正在加载帖子详情…";
+    if (error) return UI.post.loadFailed(error);
+    if (!post) return UI.post.loading;
     return buildMarkdown(post, emojis);
   }, [emojis, error, post]);
 
   const metadata = post ? (
     <Detail.Metadata>
       <Detail.Metadata.Label
-        title="作者"
+        title={UI.post.metadataAuthor}
         text={authorLabel(post.author, true)}
         icon={
           post.author?.avatar_url
@@ -213,7 +215,7 @@ export function PostDetailView({
         }
       />
       {hasAuthorIdentity ? (
-        <Detail.Metadata.TagList title="身份标识">
+        <Detail.Metadata.TagList title={UI.post.metadataIdentity}>
           {post.author?.is_pro ? (
             <Detail.Metadata.TagList.Item
               icon={{
@@ -242,46 +244,50 @@ export function PostDetailView({
         </Detail.Metadata.TagList>
       ) : null}
       <Detail.Metadata.Label
-        title="节点"
-        text={post.node ? `${post.node.name} (${post.node.slug})` : "未知节点"}
+        title={UI.post.metadataNode}
+        text={
+          post.node
+            ? `${post.node.name} (${post.node.slug})`
+            : UI.common.unknownNode
+        }
         icon={Icon.Globe}
       />
       {post.tags?.length ? (
         <Detail.Metadata.Label
-          title="标签"
-          text={post.tags.map((tag) => tag.name).join("、")}
+          title={UI.post.metadataTags}
+          text={post.tags.map((tag) => tag.name).join(UI.post.tagSeparator)}
           icon={Icon.Tag}
         />
       ) : null}
       <Detail.Metadata.Label
-        title="发布"
+        title={UI.post.metadataPublished}
         text={formatDate(post.created_at)}
         icon={Icon.Clock}
       />
       <Detail.Metadata.Label
-        title="浏览 / 评论"
+        title={UI.post.metadataViewsComments}
         text={`${post.views ?? 0} / ${post.comment_count ?? 0}`}
         icon={Icon.Eye}
       />
       <Detail.Metadata.Label
-        title="类型"
+        title={UI.post.metadataType}
         text={postTypeLabel(post.type)}
         icon={Icon.Document}
       />
       {post.access_guard && post.access_guard.passed === false ? (
         <Detail.Metadata.Label
-          title="访问限制"
+          title={UI.post.metadataAccessRestriction}
           text={accessGuardLabel(post.access_guard)}
           icon={Icon.XMarkCircle}
         />
       ) : null}
       {existingReward ? (
         <Detail.Metadata.Label
-          title="我的打赏"
+          title={UI.post.metadataMyReward}
           text={
             existingReward.amount !== undefined
-              ? `${existingReward.amount} 金币`
-              : "已打赏"
+              ? UI.common.coins(existingReward.amount)
+              : UI.post.rewarded
           }
           icon={Icon.Gift}
         />
@@ -337,7 +343,7 @@ export function PostDetailView({
 
       const toast = await showToast({
         style: Toast.Style.Animated,
-        title: "正在表态",
+        title: UI.reactions.adding,
         message: emoji,
       });
 
@@ -373,11 +379,13 @@ export function PostDetailView({
           };
         });
         toast.style = Toast.Style.Success;
-        toast.title = `${active ? "已表态" : "已取消表态"} ${emoji}`;
+        toast.title = active
+          ? UI.reactions.added(emoji)
+          : UI.reactions.removed(emoji);
         toast.message = undefined;
       } catch (error) {
         toast.style = Toast.Style.Failure;
-        toast.title = "表态失败";
+        toast.title = UI.reactions.failed;
         toast.message = describeActionError(error);
         setReloadKey((value) => value + 1);
       }
@@ -388,10 +396,7 @@ export function PostDetailView({
 
   if (isLoading && !post && !error) {
     return (
-      <FullscreenLoadingView
-        navigationTitle={title}
-        title="正在加载帖子详情…"
-      />
+      <FullscreenLoadingView navigationTitle={title} title={UI.post.loading} />
     );
   }
 
@@ -405,7 +410,7 @@ export function PostDetailView({
         <ActionPanel>
           {error ? (
             <Action
-              title="重试"
+              title={UI.common.retry}
               icon={Icon.ArrowClockwise}
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={refresh}
@@ -413,9 +418,7 @@ export function PostDetailView({
           ) : null}
           {!commentsBlocked ? (
             <Action.Push
-              title={
-                commentCount > 0 ? `查看评论 (${commentCount})` : "查看评论"
-              }
+              title={UI.post.viewComments(commentCount)}
               icon={Icon.SpeechBubble}
               target={
                 <CommentListView
@@ -458,7 +461,7 @@ export function PostDetailView({
           !isAnonymousAuthor &&
           !existingReward ? (
             <Action.Push
-              title="打赏"
+              title={UI.post.reward}
               icon={Icon.Gift}
               target={
                 <RewardForm
@@ -476,29 +479,33 @@ export function PostDetailView({
             />
           ) : null}
           <Action.OpenInBrowser
-            title="在 2Libra 打开"
+            title={UI.common.openOn2Libra}
             url={url}
             icon={Icon.Globe}
           />
           <Action.CopyToClipboard
-            title="复制链接"
+            title={UI.common.copyLink}
             content={url}
             icon={Icon.Link}
           />
           {hasTitle ? (
             <Action.CopyToClipboard
-              title="复制标题"
+              title={UI.post.copyTitle}
               content={title}
               icon={Icon.CopyClipboard}
             />
           ) : null}
           <Action
-            title="刷新"
+            title={UI.common.refresh}
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={refresh}
           />
-          <Action.Push title="关于" icon={Icon.Info} target={<AboutView />} />
+          <Action.Push
+            title={UI.common.about}
+            icon={Icon.Info}
+            target={<AboutView />}
+          />
         </ActionPanel>
       }
     />

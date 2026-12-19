@@ -7,6 +7,7 @@ import type {
   EquippedBadge,
   PostSummary,
 } from "./api";
+import { UI } from "./strings";
 
 type AuthorLike = {
   id?: string;
@@ -90,7 +91,7 @@ export function authorLabel(
   author: AuthorLike | null | undefined,
   includeLevel = false,
 ): string {
-  if (!author || !author.username) return "匿名";
+  if (!author || !author.username) return UI.common.anonymous;
   const parts = [author.username];
   if (includeLevel && typeof author.level === "number") {
     parts.push(`Lv.${author.level}`);
@@ -99,10 +100,10 @@ export function authorLabel(
 }
 
 export function formatDate(value: string | undefined): string {
-  if (!value) return "未知";
+  if (!value) return UI.common.unknown;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(UI.locale, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
@@ -111,30 +112,30 @@ export function formatDate(value: string | undefined): string {
 export function postTypeLabel(type: string | undefined): string {
   switch (type) {
     case "normal":
-      return "普通";
+      return UI.format.postTypeNormal;
     case "anonymous":
-      return "匿名";
+      return UI.format.postTypeAnonymous;
     case "moment":
-      return "动态";
+      return UI.format.postTypeMoment;
     default:
-      return type || "未知";
+      return type || UI.common.unknown;
   }
 }
 
 export function accessGuardLabel(guard: AccessGuard): string {
   switch (guard.type) {
     case "login":
-      return "需要登录后查看";
+      return UI.format.accessLogin;
     case "level":
       return typeof guard.level === "number"
-        ? `需要等级 ${guard.level}`
-        : "等级不足";
+        ? UI.format.accessLevel(guard.level)
+        : UI.format.accessLevelInsufficient;
     case "attribute":
-      return "当前账号不满足访问条件";
+      return UI.format.accessAttribute;
     case "guardian":
-      return "仅守护者可见";
+      return UI.format.accessGuardian;
     default:
-      return "当前无法查看正文";
+      return UI.format.accessUnavailable;
   }
 }
 
@@ -172,8 +173,8 @@ function linkMentions(markdown: string): string {
 }
 
 export function renderMention(username: string | undefined): string {
-  if (!username || username === "匿名" || username === "deleted_user") {
-    return `**@${username || "匿名"}**`;
+  if (!username || UI.common.anonymousUsernames.includes(username)) {
+    return `**@${username || UI.common.anonymous}**`;
   }
   return `[@${username}](${SITE_URL}/user/${encodeURIComponent(username)}/about)`;
 }
@@ -230,7 +231,9 @@ export function commentReactions(comment: CommentItem) {
 
 export function commentFloorLabel(comment: CommentItem): string {
   const floor = comment.floor ?? comment.flat_floor;
-  return typeof floor === "number" ? `${floor}楼` : "楼层未知";
+  return typeof floor === "number"
+    ? UI.common.floor(floor)
+    : UI.common.unknownFloor;
 }
 
 export function commentDepthPrefix(depth: number): string {
@@ -241,15 +244,15 @@ export function commentDepthPrefix(depth: number): string {
 }
 
 export function commentPreview(comment: CommentItem): string {
-  if (comment.is_deleted) return "该评论已删除";
+  if (comment.is_deleted) return UI.common.deletedComment;
 
   const text = (comment.content ?? "")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "[图片]")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, UI.common.image)
     .replace(/[#>*_`~]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  if (!text) return "（空评论）";
+  if (!text) return UI.common.emptyComment;
   return text.length > 90 ? `${text.slice(0, 89)}…` : text;
 }
 
@@ -257,17 +260,20 @@ export function commentParentPreview(comment: CommentItem): string | undefined {
   const parent = comment.parent;
   if (!parent) return undefined;
 
-  const author = parent.author?.username ?? "匿名";
-  if (parent.is_deleted) return `${author}：该评论已删除`;
+  const author = parent.author?.username ?? UI.common.anonymous;
+  if (parent.is_deleted) return UI.format.parentDeleted(author);
 
   const text = (parent.content ?? "").replace(/\s+/g, " ").trim();
   if (!text) return author;
-  return `${author}：${text.length > 48 ? `${text.slice(0, 47)}…` : text}`;
+  return UI.format.parentText(
+    author,
+    text.length > 48 ? `${text.slice(0, 47)}…` : text,
+  );
 }
 
 export function commentReactionSummary(comment: CommentItem): string {
   const reactions = commentReactions(comment);
-  if (reactions.length === 0) return "无";
+  if (reactions.length === 0) return UI.common.none;
 
   return reactions
     .map((reaction) => {
@@ -359,7 +365,7 @@ function renderAuthorIcons(author: AuthorLike): string {
     const url = badge?.icon_url ?? badge?.icon_url_large;
     if (!url) continue;
 
-    const name = badge?.name ?? "徽章";
+    const name = badge?.name ?? UI.common.badge;
     const title = badge?.description ? `${name} · ${badge.description}` : name;
     icons.push(renderInlineIcon(url, 14, name, title));
   }
@@ -375,7 +381,7 @@ export function renderAuthorMarkdown(
     showIcons?: boolean;
   } = {},
 ): string {
-  if (!author || !author.username) return "**匿名**";
+  if (!author || !author.username) return `**${UI.common.anonymous}**`;
 
   const icons = options.showIcons === false ? "" : renderAuthorIcons(author);
   const parts = [`**${author.username}**${icons}`];
@@ -425,5 +431,5 @@ export function renderReactionBar(
   reactions: CommentReaction[] | null | undefined,
 ): string {
   const pills = renderReactionPills(reactions);
-  return `☺ ${pills || "`表态`"}`;
+  return UI.format.reactionBar(pills);
 }

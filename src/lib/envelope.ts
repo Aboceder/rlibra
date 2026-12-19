@@ -1,4 +1,5 @@
 import type { HttpResponse } from "./http";
+import { UI } from "./strings";
 
 export interface ApiEnvelope<T> {
   c: number;
@@ -56,7 +57,7 @@ export function parseEnvelope<T>(response: HttpResponse): T {
   } catch {
     if (response.contentType.includes("text/html")) {
       throw new ApiError(
-        `2Libra 返回了 HTML 页面（HTTP ${response.status}），请关闭代理或稍后重试`,
+        UI.envelope.htmlPage(response.status),
         response.status,
         undefined,
         undefined,
@@ -65,7 +66,7 @@ export function parseEnvelope<T>(response: HttpResponse): T {
     }
     if (!response.body.trim()) {
       throw new ApiError(
-        `服务端返回了空响应（HTTP ${response.status}）`,
+        UI.envelope.emptyResponse(response.status),
         response.status,
         undefined,
         undefined,
@@ -73,7 +74,7 @@ export function parseEnvelope<T>(response: HttpResponse): T {
       );
     }
     throw new ApiError(
-      `服务端返回了无法解析的响应（HTTP ${response.status}）`,
+      UI.envelope.unreadableResponse(response.status),
       response.status,
       undefined,
       undefined,
@@ -83,7 +84,7 @@ export function parseEnvelope<T>(response: HttpResponse): T {
 
   if (!isEnvelope<T>(payload)) {
     throw new ApiError(
-      "响应格式不符合 2Libra API 约定",
+      UI.envelope.invalidEnvelope,
       response.status,
       undefined,
       undefined,
@@ -93,7 +94,7 @@ export function parseEnvelope<T>(response: HttpResponse): T {
 
   if (response.status < 200 || response.status >= 300 || payload.c !== 0) {
     throw new ApiError(
-      payload.m || `请求失败（HTTP ${response.status}）`,
+      payload.m || UI.envelope.requestFailed(response.status),
       payload.c || response.status,
       payload.code,
       payload.field,

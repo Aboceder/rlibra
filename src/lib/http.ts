@@ -3,6 +3,7 @@ import { request as httpsRequest } from "node:https";
 import { fetch as undiciFetch } from "undici";
 
 import { detectProxyUrl, getProxyAgent } from "./proxy";
+import { UI } from "./strings";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const RETRY_DELAY_MS = 300;
@@ -44,13 +45,13 @@ export function isAbortError(error: unknown): boolean {
 }
 
 function createAbortError(): Error {
-  const error = new Error("请求已取消");
+  const error = new Error(UI.http.requestCancelled);
   error.name = "AbortError";
   return error;
 }
 
 function createTimeoutError(): Error {
-  const error = new Error("请求超时");
+  const error = new Error(UI.http.requestTimedOut);
   error.name = "TimeoutError";
   return error;
 }
@@ -113,7 +114,9 @@ function requestDirect(
         response.on("data", (chunk: Buffer | string) => {
           chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
         });
-        response.on("aborted", () => fail(new Error("响应被中断")));
+        response.on("aborted", () =>
+          fail(new Error(UI.http.responseInterrupted)),
+        );
         response.on("error", fail);
         response.on("end", () => {
           finish(() =>
@@ -283,9 +286,7 @@ export async function requestHttp<T>(
     const candidate = lastError as Error & RetryableError;
     if (candidate.name === "TimeoutError") {
       throw new Error(
-        proxyUrl && attemptedProxy
-          ? "直连和代理请求均超时，请检查网络后重试"
-          : "请求超时，请稍后重试",
+        proxyUrl && attemptedProxy ? UI.http.bothTimedOut : UI.http.timeout,
       );
     }
     if (
@@ -297,9 +298,5 @@ export async function requestHttp<T>(
     }
   }
 
-  throw new Error(
-    proxyUrl
-      ? "直连和代理请求均失败，请检查网络或代理设置"
-      : "网络请求失败，请检查网络连接后重试",
-  );
+  throw new Error(proxyUrl ? UI.http.bothFailed : UI.http.networkFailed);
 }

@@ -1,4 +1,5 @@
 import type { CommentReaction, ReactionChoice } from "./api";
+import { UI } from "./strings";
 
 export type ReactionTarget = "post" | "comment";
 
@@ -48,12 +49,10 @@ export function reactionActionTitle(
   active: boolean,
   isSelf = false,
 ): string {
-  if (active) return `${emoji}（已表态，再次选择将取消）`;
+  if (active) return UI.reactions.activeTitle(emoji);
 
   const cost = getReactionCost(target, emoji, isSelf);
-  const reward =
-    cost.authorReward > 0 ? `，作者 +${cost.authorReward} 金币` : "";
-  return `${emoji}（消耗 ${cost.coins} 金币${reward}）`;
+  return UI.reactions.inactiveTitle(emoji, cost.coins, cost.authorReward);
 }
 
 export function resolveReactionActive(

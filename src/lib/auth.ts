@@ -11,6 +11,7 @@ import {
   createState,
   startLoopbackServer,
 } from "./oauth";
+import { UI } from "./strings";
 
 const API_BASE = "https://2libra.com/api/v1";
 
@@ -47,7 +48,7 @@ export class AuthError extends Error {
 }
 
 export class AuthExpiredError extends AuthError {
-  constructor(message = "登录已过期，请重新登录") {
+  constructor(message = UI.auth.expiredMessage) {
     super(message, 401);
     this.name = "AuthExpiredError";
   }
@@ -57,7 +58,7 @@ const oauthClient = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
   providerName: "2Libra",
   providerId: "2libra",
-  description: "连接你的 2Libra 账号",
+  description: UI.auth.oauthDescription,
 });
 
 let loginPromise: Promise<CurrentUser> | null = null;
@@ -117,7 +118,7 @@ async function requestToken(
     typeof payload.access_token !== "string" ||
     !payload.access_token
   ) {
-    throw new AuthError("2Libra Token 响应缺少 access_token");
+    throw new AuthError(UI.auth.missingAccessToken);
   }
   return payload;
 }
@@ -170,7 +171,7 @@ async function doRefreshAccessToken(): Promise<string> {
         error instanceof ApiError ? error.status : undefined,
       );
     }
-    throw new AuthError("刷新登录状态失败，请稍后重试");
+    throw new AuthError(UI.auth.refreshFailed);
   }
 
   await saveTokens(payload, current.refreshToken);
@@ -191,7 +192,7 @@ async function fetchCurrentUser(
   );
 
   if (!user || typeof user.username !== "string") {
-    throw new ApiError("当前用户信息响应格式不符合预期", 0);
+    throw new ApiError(UI.auth.unexpectedUser, 0);
   }
   return user;
 }
@@ -223,7 +224,7 @@ export async function getCurrentUser(
       error.code === "insufficient_scope"
     ) {
       await clearTokensAndNotify();
-      throw new AuthError("2Libra 授权缺少 profile 权限，请重新登录", 403);
+      throw new AuthError(UI.auth.missingProfileScope, 403);
     }
     throw error;
   }
@@ -258,7 +259,7 @@ async function doLogin(): Promise<CurrentUser> {
     return me;
   } catch (error) {
     if (error instanceof Error) throw error;
-    throw new AuthError("登录失败，请稍后重试");
+    throw new AuthError(UI.auth.loginFailed);
   } finally {
     loopback.close();
   }

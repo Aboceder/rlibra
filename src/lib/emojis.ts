@@ -20,7 +20,7 @@ export async function loadEmojis(signal?: AbortSignal): Promise<Emoji[]> {
       const parsed = JSON.parse(raw) as CachedEmojis;
       if (Array.isArray(parsed.emojis)) cached = parsed;
     } catch {
-      // 缓存损坏时忽略，重新拉取
+      // Ignore corrupt cache entries and fetch again.
     }
   }
 

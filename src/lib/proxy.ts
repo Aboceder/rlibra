@@ -74,7 +74,7 @@ function readMacSystemProxy(): string | undefined {
       return normalizeProxyUrl(`http://${formattedHost}:${port}`);
     }
   } catch {
-    // scutil 不可用时退回直连
+    // Fall back to a direct connection when scutil is unavailable.
   }
 
   return undefined;

@@ -31,6 +31,7 @@ import {
   renderReactionBar,
 } from "../lib/format";
 import type { AuthState } from "../lib/use-auth";
+import { UI } from "../lib/strings";
 import { CommentInteractionsView } from "./comment-interactions";
 import { FullscreenLoadingView } from "./fullscreen-loading";
 
@@ -177,12 +178,12 @@ function renderCommentTree(
   let body: string;
   if (comment.is_deleted) {
     body = replyTarget
-      ? `${replyTarget}\n\n**该评论已删除**`
-      : "**该评论已删除**";
+      ? `${replyTarget}\n\n${UI.comments.deletedBold}`
+      : UI.comments.deletedBold;
   } else {
     const renderedContent = content
       ? renderMarkdown(content, emojis)
-      : "_这条评论没有正文_";
+      : UI.comments.emptyMarkdown;
     const replyPrefix = replyTarget
       ? MARKDOWN_BLOCK_START.test(renderedContent.trimStart())
         ? `${replyTarget}\n\n`
@@ -239,7 +240,7 @@ function buildCommentsMarkdown(
   postUrl: string,
   postAuthorId?: string,
 ): string {
-  const attribution = `内容来自 2Libra 用户，版权归原作者所有。原文链接：[在 2Libra 查看](${postUrl})`;
+  const attribution = UI.comments.attribution(postUrl);
   const seen = new Set<string>();
   const sections: string[] = [];
   let total = 0;
@@ -277,10 +278,10 @@ function buildCommentsMarkdown(
   }
 
   if (total === 0) {
-    return `_暂无评论_\n\n---\n\n${attribution}`;
+    return `${UI.comments.noneMarkdown}\n\n---\n\n${attribution}`;
   }
 
-  return `**共 ${total} 条评论**\n\n${sections.join("\n\n---\n\n")}\n\n---\n\n${attribution}`;
+  return `${UI.comments.totalHeading(total)}\n\n${sections.join("\n\n---\n\n")}\n\n---\n\n${attribution}`;
 }
 
 function buildCommentsPlainText(
@@ -291,10 +292,10 @@ function buildCommentsPlainText(
     .map(({ comment, depth, isPinned }) => {
       const tags = commentRoleTags(comment, postAuthorId);
       const tagText = tags.length > 0 ? ` [${tags.join(" / ")}]` : "";
-      const header = `${isPinned ? "[置顶] " : ""}${commentDepthPrefix(depth)}${commentFloorLabel(comment)} ${authorLabel(comment.author, true)}${tagText}`;
+      const header = `${isPinned ? UI.comments.pinnedPrefix : ""}${commentDepthPrefix(depth)}${commentFloorLabel(comment)} ${authorLabel(comment.author, true)}${tagText}`;
       const content = comment.is_deleted
-        ? "该评论已删除"
-        : comment.content?.trim() || "（空评论）";
+        ? UI.common.deletedComment
+        : comment.content?.trim() || UI.common.emptyComment;
       return `${header}\n${content}`;
     })
     .join("\n\n");
@@ -333,7 +334,7 @@ export function CommentListView({
     loadEmojis(controller.signal)
       .then(setEmojis)
       .catch(() => {
-        // 表情映射失败时保留原始短码
+        // Keep raw emoji shortcodes if the emoji mapping fails to load.
       });
     return () => controller.abort();
   }, []);
@@ -361,7 +362,7 @@ export function CommentListView({
         if (hasExistingComments) {
           void showToast({
             style: Toast.Style.Failure,
-            title: "评论刷新失败",
+            title: UI.comments.refreshFailed,
             message,
           });
           return;
@@ -387,7 +388,7 @@ export function CommentListView({
         setAvatarSources((previous) => ({ ...previous, ...loaded }));
       })
       .catch(() => {
-        // 头像加载失败时保留首字母占位头像
+        // Keep initial-based fallback avatars if avatar loading fails.
       });
 
     return () => {
@@ -421,7 +422,7 @@ export function CommentListView({
   }, [avatarSources, comments]);
 
   const markdown = useMemo(() => {
-    if (error) return `**评论加载失败**\n\n${error}`;
+    if (error) return UI.comments.loadFailed(error);
     return buildCommentsMarkdown(
       comments.items,
       comments.pinned,
@@ -440,10 +441,7 @@ export function CommentListView({
     resolvedAvatarSources,
   ]);
 
-  const navigationTitle =
-    typeof commentCount === "number" && commentCount > 0
-      ? `评论 (${commentCount})`
-      : "评论";
+  const navigationTitle = UI.comments.navigationTitle(commentCount);
 
   const plainText = useMemo(
     () => buildCommentsPlainText(flattened, postAuthorId),
@@ -454,7 +452,7 @@ export function CommentListView({
     return (
       <FullscreenLoadingView
         navigationTitle={navigationTitle}
-        title="正在加载全部评论…"
+        title={UI.comments.loading}
       />
     );
   }
@@ -468,14 +466,14 @@ export function CommentListView({
         <ActionPanel>
           {error ? (
             <Action
-              title="重试"
+              title={UI.common.retry}
               icon={Icon.ArrowClockwise}
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={refresh}
             />
           ) : (
             <Action
-              title="刷新"
+              title={UI.common.refresh}
               icon={Icon.ArrowClockwise}
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={refresh}
@@ -483,7 +481,7 @@ export function CommentListView({
           )}
           {auth.user && flattened.length > 0 ? (
             <Action.Push
-              title="评论表态 / 打赏"
+              title={UI.comments.reactOrReward}
               icon={Icon.Emoji}
               target={
                 <CommentInteractionsView
@@ -500,13 +498,13 @@ export function CommentListView({
           ) : null}
           {flattened.length > 0 ? (
             <Action.CopyToClipboard
-              title="复制全部评论"
+              title={UI.comments.copyAll}
               content={plainText}
               icon={Icon.CopyClipboard}
             />
           ) : null}
           <Action.OpenInBrowser
-            title="在 2Libra 打开帖子"
+            title={UI.comments.openPost}
             url={postUrl}
             icon={Icon.Globe}
           />

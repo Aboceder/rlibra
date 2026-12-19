@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon } from "@raycast/api";
 
 import { getReactionCost, type ReactionTarget } from "../lib/reactions";
+import { UI } from "../lib/strings";
 
 interface ReactionActionsProps {
   emojis: string[];
@@ -26,14 +27,14 @@ export async function confirmReactionAction({
 }: ConfirmReactionOptions): Promise<boolean> {
   if (active) {
     return confirmAlert({
-      title: "取消表态",
-      message: `确认取消对${targetLabel}的 ${emoji} 表态吗？`,
+      title: UI.reactions.removeTitle,
+      message: UI.reactions.removeMessage(targetLabel, emoji),
       primaryAction: {
-        title: "取消表态",
+        title: UI.reactions.removeConfirm,
         style: Alert.ActionStyle.Destructive,
       },
       dismissAction: {
-        title: "保留表态",
+        title: UI.reactions.removeDismiss,
         style: Alert.ActionStyle.Cancel,
       },
     });
@@ -42,19 +43,24 @@ export async function confirmReactionAction({
   const cost = getReactionCost(target, emoji, isSelf);
   const rewardNote = cost.special
     ? cost.authorReward > 0
-      ? `内容作者将获得 ${cost.authorReward} 金币。`
-      : "给自己的内容发送表态不会获得作者收益。"
-    : "普通表情不会给内容作者带来金币收益。";
+      ? UI.reactions.noteAuthorReward(cost.authorReward)
+      : UI.reactions.noteSelf
+    : UI.reactions.noteStandard;
 
   return confirmAlert({
-    title: "确认表态",
-    message: `确认向${targetLabel}发送 ${emoji} 表态吗？\n\n本次将消耗 ${cost.coins} 金币。${rewardNote}\n\n金币支出不可撤销。`,
+    title: UI.reactions.addTitle,
+    message: UI.reactions.addMessage(
+      targetLabel,
+      emoji,
+      cost.coins,
+      rewardNote,
+    ),
     primaryAction: {
-      title: `消耗 ${cost.coins} 金币`,
+      title: UI.reactions.addConfirm(cost.coins),
       style: Alert.ActionStyle.Destructive,
     },
     dismissAction: {
-      title: "暂不表态",
+      title: UI.reactions.addDismiss,
       style: Alert.ActionStyle.Cancel,
     },
   });
@@ -69,13 +75,13 @@ export function ReactionActions({
   if (emojis.length === 0) return null;
 
   return (
-    <ActionPanel.Submenu title="表态" icon={Icon.Emoji}>
+    <ActionPanel.Submenu title={UI.reactions.submenu} icon={Icon.Emoji}>
       {emojis.map((emoji) => (
         <Action
           key={emoji}
           title={
             getTitle?.(emoji) ??
-            (isActive(emoji) ? `${emoji}（已表态）` : emoji)
+            (isActive(emoji) ? UI.reactions.activeFallback(emoji) : emoji)
           }
           onAction={() => onSelect(emoji)}
         />

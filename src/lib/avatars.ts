@@ -150,7 +150,7 @@ export async function loadCircularAvatars(
       try {
         cache.set(cacheKey(url), loaded);
       } catch {
-        // 缓存写入失败不影响本次显示
+        // Ignore cache write failures; the image can still be displayed.
       }
       result[url] = loaded;
     }

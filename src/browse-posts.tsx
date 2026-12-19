@@ -23,6 +23,7 @@ import {
 } from "./lib/api";
 import { SITE_URL } from "./lib/constants";
 import { authorLabel, postUrl } from "./lib/format";
+import { UI } from "./lib/strings";
 import { type AuthState, useAuth } from "./lib/use-auth";
 
 type Feed = "latest" | "hot-24h" | "hot-7d";
@@ -36,9 +37,9 @@ const FEED_OPTIONS: Array<{
   title: string;
   icon: Icon;
 }> = [
-  { value: "latest", title: "最新", icon: Icon.Clock },
-  { value: "hot-24h", title: "24 小时热门", icon: Icon.Globe },
-  { value: "hot-7d", title: "7 天热门", icon: Icon.Globe },
+  { value: "latest", title: UI.browse.feedLatest, icon: Icon.Clock },
+  { value: "hot-24h", title: UI.browse.feedHot24h, icon: Icon.Globe },
+  { value: "hot-7d", title: UI.browse.feedHot7d, icon: Icon.Globe },
 ];
 
 function isAbortError(error: unknown): boolean {
@@ -237,7 +238,7 @@ export default function BrowsePostsCommand() {
       if (!isAbortError(reason)) {
         void showToast({
           style: Toast.Style.Failure,
-          title: "加载更多失败",
+          title: UI.browse.loadMoreFailed,
           message: describeError(reason),
         });
       }
@@ -295,14 +296,14 @@ export default function BrowsePostsCommand() {
         auth.user
           ? auth.user.username
           : isFeedMode
-            ? "2Libra 帖子"
-            : "2Libra 搜索"
+            ? UI.browse.navigationFeed
+            : UI.browse.navigationSearch
       }
-      searchBarPlaceholder="搜索全站帖子（至少 2 个字符）…"
+      searchBarPlaceholder={UI.browse.searchPlaceholder}
       searchBarAccessory={
         isFeedMode ? (
           <List.Dropdown
-            tooltip="帖子排序"
+            tooltip={UI.browse.sortTooltip}
             value={feed}
             onChange={(value) => setFeed(value as Feed)}
           >
@@ -321,34 +322,34 @@ export default function BrowsePostsCommand() {
       {isShortQuery ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
-          title="至少输入 2 个字符"
-          description="2Libra 全站搜索要求关键词至少 2 个字符"
+          title={UI.browse.queryTooShortTitle}
+          description={UI.browse.queryTooShortDescription}
         />
       ) : listIsLoading && visiblePosts.length === 0 ? (
         <List.EmptyView
           icon={Icon.Clock}
-          title={isFeedMode ? "正在加载帖子…" : "正在搜索帖子…"}
+          title={isFeedMode ? UI.browse.loadingFeed : UI.browse.loadingSearch}
         />
       ) : visibleError ? (
         <List.EmptyView
           icon={Icon.XMarkCircle}
-          title="加载失败"
+          title={UI.browse.loadFailed}
           description={visibleError}
           actions={
             <ActionPanel>
               <Action
-                title="重试"
+                title={UI.common.retry}
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
                 onAction={refresh}
               />
               <Action.OpenInBrowser
-                title="打开 2Libra"
+                title={UI.common.openOn2Libra}
                 url={SITE_URL}
                 icon={Icon.Globe}
               />
               <Action.Push
-                title="关于"
+                title={UI.common.about}
                 icon={Icon.Info}
                 target={<AboutView />}
               />
@@ -359,22 +360,22 @@ export default function BrowsePostsCommand() {
       ) : visiblePosts.length === 0 ? (
         <List.EmptyView
           icon={Icon.Document}
-          title={isFeedMode ? "暂无帖子" : "没有找到相关帖子"}
+          title={isFeedMode ? UI.browse.noPosts : UI.browse.noSearchResults}
           description={
             isFeedMode
-              ? "当前排序下没有可显示的公开帖子"
-              : `没有找到包含“${inputQuery}”的公开帖子`
+              ? UI.browse.noPostsDescription
+              : UI.browse.noSearchResultsDescription(inputQuery)
           }
           actions={
             <ActionPanel>
               <Action
-                title="刷新"
+                title={UI.common.refresh}
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
                 onAction={refresh}
               />
               <Action.Push
-                title="关于"
+                title={UI.common.about}
                 icon={Icon.Info}
                 target={<AboutView />}
               />
@@ -389,24 +390,24 @@ export default function BrowsePostsCommand() {
               key={post.short_id}
               id={post.short_id}
               icon={postIcon(post)}
-              title={post.title?.trim() || "（无标题）"}
-              subtitle={`${authorLabel(post.author)} · ${post.node?.name ?? "未知节点"}`}
+              title={post.title?.trim() || UI.common.untitled}
+              subtitle={`${authorLabel(post.author)} · ${post.node?.name ?? UI.common.unknownNode}`}
               keywords={postKeywords(post)}
               accessories={[
                 ...(post.is_pinned
-                  ? [{ icon: Icon.Pin, tooltip: "置顶" }]
+                  ? [{ icon: Icon.Pin, tooltip: UI.common.pinned }]
                   : []),
                 {
                   icon: Icon.SpeechBubble,
                   text: String(post.comment_count ?? 0),
-                  tooltip: "评论",
+                  tooltip: UI.common.comments,
                 },
                 ...(typeof post.views === "number"
                   ? [
                       {
                         icon: Icon.Eye,
                         text: String(post.views),
-                        tooltip: "浏览",
+                        tooltip: UI.common.views,
                       },
                     ]
                   : []),
@@ -427,7 +428,7 @@ export default function BrowsePostsCommand() {
               key="loading-more"
               id="loading-more"
               icon={Icon.CircleProgress}
-              title="正在加载更多"
+              title={UI.browse.loadingMore}
             />
           ) : null}
         </>
@@ -455,7 +456,7 @@ function PostActions({
     <ActionPanel>
       <ActionPanel.Section>
         <Action.Push
-          title="查看详情"
+          title={UI.browse.viewDetails}
           icon={Icon.Eye}
           target={
             <PostDetailView
@@ -466,12 +467,12 @@ function PostActions({
           }
         />
         <Action.OpenInBrowser
-          title="在 2Libra 打开"
+          title={UI.common.openOn2Libra}
           url={url}
           icon={Icon.Globe}
         />
         <Action.CopyToClipboard
-          title="复制链接"
+          title={UI.common.copyLink}
           content={url}
           icon={Icon.Link}
         />
@@ -479,18 +480,22 @@ function PostActions({
       <ActionPanel.Section>
         {hasMore ? (
           <Action
-            title="加载更多"
+            title={UI.browse.loadMore}
             icon={Icon.ArrowDown}
             onAction={onLoadMore}
           />
         ) : null}
         <Action
-          title="刷新"
+          title={UI.common.refresh}
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={onRefresh}
         />
-        <Action.Push title="关于" icon={Icon.Info} target={<AboutView />} />
+        <Action.Push
+          title={UI.common.about}
+          icon={Icon.Info}
+          target={<AboutView />}
+        />
       </ActionPanel.Section>
       <AccountSection auth={auth} />
     </ActionPanel>
@@ -501,7 +506,7 @@ function AccountSection({ auth }: { auth: AuthState }) {
   const isChecking = auth.isChecking && !auth.user;
 
   return (
-    <ActionPanel.Section title="账号">
+    <ActionPanel.Section title={UI.browse.accountSection}>
       {auth.user ? (
         <>
           <Action.OpenInBrowser
@@ -510,7 +515,7 @@ function AccountSection({ auth }: { auth: AuthState }) {
             icon={Icon.Person}
           />
           <Action
-            title="退出登录"
+            title={UI.browse.signOut}
             icon={{ source: Icon.Logout, tintColor: Color.Red }}
             style={Action.Style.Destructive}
             onAction={auth.logout}
@@ -520,10 +525,10 @@ function AccountSection({ auth }: { auth: AuthState }) {
         <Action
           title={
             auth.isLoggingIn
-              ? "等待 2Libra 授权…"
+              ? UI.browse.waitingForAuthorization
               : isChecking
-                ? "正在检查登录状态…"
-                : "登录 2Libra"
+                ? UI.browse.checkingSignIn
+                : UI.browse.signIn
           }
           icon={isChecking ? Icon.Clock : Icon.Key}
           onAction={auth.login}

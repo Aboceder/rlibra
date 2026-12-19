@@ -6,6 +6,8 @@ import {
   type ServerResponse,
 } from "node:http";
 
+import { UI } from "./strings";
+
 export const OAUTH_CLIENT_ID = "012168bedd6b40e1895800422b07c456";
 export const OAUTH_AUTHORIZE_URL = "https://2libra.com/oauth/authorize";
 export const OAUTH_TOKEN_URL = "https://2libra.com/api/oauth/token";
@@ -91,7 +93,7 @@ function escapeHtml(value: string): string {
 
 function callbackPage(title: string, message: string): string {
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${escapeHtml(UI.oauth.htmlLang)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -154,7 +156,7 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code !== "EADDRINUSE") {
-      throw new Error("无法启动本地登录回调服务，请检查端口权限后重试");
+      throw new Error(UI.oauth.serverStartFailed);
     }
     server = await listen(0);
   }
@@ -162,7 +164,7 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
   const address = server.address();
   if (!address || typeof address === "string") {
     server.close();
-    throw new Error("无法获取本地登录回调端口");
+    throw new Error(UI.oauth.serverAddressUnavailable);
   }
 
   const redirectUri = `http://127.0.0.1:${address.port}${OAUTH_CALLBACK_PATH}`;
@@ -210,16 +212,21 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
               sendHtml(
                 response,
                 400,
-                "授权校验失败",
-                "state 不匹配，请返回 Raycast 重新登录。",
+                UI.oauth.stateMismatchTitle,
+                UI.oauth.stateMismatchMessage,
               );
-              finish(new Error("授权校验失败（state 不匹配）"));
+              finish(new Error(UI.oauth.stateMismatchError));
               return;
             }
 
             if (error) {
               const message = errorDescription || error;
-              sendHtml(response, 400, "授权未完成", `2Libra 返回：${message}`);
+              sendHtml(
+                response,
+                400,
+                UI.oauth.authorizationIncompleteTitle,
+                UI.oauth.providerReturned(message),
+              );
               finish(new Error(message));
               return;
             }
@@ -228,29 +235,31 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
               sendHtml(
                 response,
                 400,
-                "授权失败",
-                "回调中缺少授权码，请返回 Raycast 重试。",
+                UI.oauth.authorizationFailedTitle,
+                UI.oauth.missingCodeMessage,
               );
-              finish(new Error("回调中缺少授权码"));
+              finish(new Error(UI.oauth.missingCodeError));
               return;
             }
 
             sendHtml(
               response,
               200,
-              "授权成功",
-              "可以关闭此页面并返回 Raycast。",
+              UI.oauth.authorizationSuccessTitle,
+              UI.oauth.authorizationSuccessMessage,
             );
             finish(undefined, code);
           } catch (error) {
             sendHtml(
               response,
               500,
-              "授权失败",
-              "处理授权回调时出错，请返回 Raycast 重试。",
+              UI.oauth.authorizationFailedTitle,
+              UI.oauth.callbackFailedMessage,
             );
             finish(
-              error instanceof Error ? error : new Error("授权回调处理失败"),
+              error instanceof Error
+                ? error
+                : new Error(UI.oauth.callbackFailedError),
             );
           }
         };
@@ -260,12 +269,12 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
           server.removeListener("request", onRequest);
           settled = true;
           cancelWait = undefined;
-          reject(new Error("登录已取消"));
+          reject(new Error(UI.oauth.cancelledError));
         };
 
         server.on("request", onRequest);
         const timer = setTimeout(() => {
-          finish(new Error("授权超时，请重试"));
+          finish(new Error(UI.oauth.timeoutError));
         }, LOGIN_TIMEOUT_MS);
       });
     },
