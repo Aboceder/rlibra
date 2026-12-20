@@ -50,6 +50,7 @@ import {
 } from "./comment-content";
 import { FullscreenLoadingView } from "./fullscreen-loading";
 import { InteractionTargetsView } from "./interaction-targets";
+import { RewardForm } from "./reward-form";
 
 export interface PostLoadMoreResult {
   posts: PostSummary[];
@@ -492,12 +493,7 @@ export function PostDetailView({
     path,
   );
   const canRewardPost = Boolean(
-    auth.user &&
-    post &&
-    !commentsBlocked &&
-    !isSelf &&
-    !isAnonymousAuthor &&
-    !existingReward,
+    auth.user && post && !commentsBlocked && !isSelf && !existingReward,
   );
   const displayComments = useMemo(
     () => buildCommentDisplayTree(comments.items, comments.pinned),
@@ -546,6 +542,12 @@ export function PostDetailView({
     post &&
     !commentsBlocked &&
     (canReactPost || canRewardPost || hasCommentTargets),
+  );
+  const showRewardStatus = Boolean(
+    post &&
+    !commentsBlocked &&
+    !canRewardPost &&
+    ((!auth.user && !auth.isChecking) || isSelf || existingReward),
   );
 
   const markdown = useMemo(() => {
@@ -633,6 +635,27 @@ export function PostDetailView({
               }
             />
           ) : null}
+          {post && canRewardPost ? (
+            <Action.Push
+              title={UI.post.reward}
+              icon={Icon.Gift}
+              target={
+                <RewardForm
+                  target={{
+                    type: "post",
+                    id: post.id,
+                    label: UI.post.targetLabel(
+                      post.title?.trim() || post.short_id,
+                    ),
+                  }}
+                  path={path || undefined}
+                  isSelf={isSelf}
+                  existingReward={existingReward}
+                  onRewarded={() => refresh()}
+                />
+              }
+            />
+          ) : null}
           {!commentsBlocked && flattened.length > 0 ? (
             <Action.CopyToClipboard
               title={UI.comments.copyAll}
@@ -668,6 +691,43 @@ export function PostDetailView({
             icon={Icon.Info}
             target={<AboutView />}
           />
+          {showRewardStatus ? (
+            <ActionPanel.Section title={UI.post.reward}>
+              {!auth.user ? (
+                <Action
+                  title={UI.post.signInToReward}
+                  icon={Icon.Gift}
+                  onAction={auth.login}
+                />
+              ) : isSelf ? (
+                <Action
+                  title={UI.post.rewardOwnPostUnavailable}
+                  icon={Icon.Lock}
+                  onAction={() =>
+                    void showToast({
+                      style: Toast.Style.Failure,
+                      title: UI.rewards.cannotRewardSelf,
+                    })
+                  }
+                />
+              ) : existingReward ? (
+                <Action
+                  title={
+                    existingReward.amount !== undefined
+                      ? UI.interactions.rewardedAmount(existingReward.amount)
+                      : UI.interactions.rewarded
+                  }
+                  icon={Icon.CheckCircle}
+                  onAction={() =>
+                    void showToast({
+                      style: Toast.Style.Failure,
+                      title: UI.rewards.alreadyRewarded,
+                    })
+                  }
+                />
+              ) : null}
+            </ActionPanel.Section>
+          ) : null}
           {previousSummary || nextSummary || canLoadNextPost ? (
             <ActionPanel.Section title={UI.post.navigationSection}>
               {previousSummary ? (

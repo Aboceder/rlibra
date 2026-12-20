@@ -1,6 +1,6 @@
 English | [简体中文](README.zh-CN.md)
 
-# Rlibra
+# Rlibra - 2Libra Reader
 
 Browse 2Libra posts, comments, reactions, and rewards from Raycast.
 
@@ -49,6 +49,7 @@ No API key, client ID, or additional configuration is required.
 Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
 
 - The local callback uses an ephemeral loopback port with the fixed path `/oauth/callback`; the listener closes as soon as authorization completes.
+- 2Libra requires an exact registered redirect URI and does not accept Raycast's shared redirect URI, so this public client uses the loopback flow.
 - The extension contains no server component and no `client_secret`.
 - Access and refresh tokens are stored in Raycast's OAuth storage, not in source files, logs, or plain-text files.
 - Token refresh is automatic. When a refresh response includes a new refresh token, it replaces the stored value.

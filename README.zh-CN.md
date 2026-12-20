@@ -1,6 +1,6 @@
 [English](README.md) | 简体中文
 
-# Rlibra
+# Rlibra - 2Libra Reader
 
 在 Raycast 中浏览 2Libra 帖子、评论、表态与打赏。
 
@@ -49,6 +49,7 @@ Rlibra 将 2Libra 的核心浏览与互动能力带入 Raycast，适合键盘优
 Rlibra 使用公开 OAuth 2.0 客户端，并采用授权码模式与 PKCE：
 
 - 本地回调使用临时回环端口，路径固定为 `/oauth/callback`；授权完成后监听立即关闭。
+- 2Libra 要求回调地址与注册值精确匹配，且不支持 Raycast 的共享回调地址，因此该公开客户端使用本机回环流程。
 - 扩展不包含服务端组件，也不包含 `client_secret`。
 - Access Token 与 Refresh Token 存储在 Raycast 的 OAuth 安全存储中，不会写入源码、日志或明文文件。
 - 令牌过期后会自动刷新；当刷新响应返回新的 Refresh Token 时，会覆盖已存储的旧值。

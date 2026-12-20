@@ -107,6 +107,9 @@ export const UI = {
     navigationSection: "Switch Post",
     previousPost: "Previous Post",
     nextPost: "Next Post",
+    reward: "Reward Post",
+    signInToReward: "Sign In to Reward",
+    rewardOwnPostUnavailable: "Cannot Reward Own Post",
   },
   comments: {
     deletedBold: "**This comment was deleted**",
@@ -162,8 +165,12 @@ export const UI = {
   rewards: {
     navigationTitle: "Reward",
     targetLabel: "Reward Target",
+    commentContentLabel: "Comment Content",
     balanceLabel: "Current Balance",
     amountLabel: "Reward Amount",
+    randomAmountLabel: "Random Amount",
+    randomAmountInfo: (min: number, max: number) =>
+      `A random whole number from ${min} to ${max} coins will be picked on submit.`,
     limitsLabel: "Limits",
     amountPlaceholder: (min: number, max: number) => `${min}–${max}`,
     amountInfo:

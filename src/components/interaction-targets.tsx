@@ -173,7 +173,6 @@ export function InteractionTargetsView({
   const canRewardPost = Boolean(
     auth.user &&
     !isPostSelf &&
-    !isAnonymousPost &&
     postState.access_guard?.passed !== false &&
     !existingPostReward,
   );
@@ -494,7 +493,7 @@ export function InteractionTargetsView({
                       label: postTargetLabel,
                     }}
                     path={postPath || undefined}
-                    isSelf={isPostSelf || isAnonymousPost}
+                    isSelf={isPostSelf}
                     existingReward={existingPostReward}
                     onRewarded={handlePostRewarded}
                     popCount={2}
@@ -605,6 +604,7 @@ export function InteractionTargetsView({
                           type: "comment",
                           id: comment.id,
                           label: UI.interactions.targetLabel(label),
+                          content: comment.content?.trim() || undefined,
                         }}
                         path={
                           commentInteractionPath(
