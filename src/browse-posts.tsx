@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AboutView } from "./components/about";
 import { PostDetailView } from "./components/post-detail";
+import { ProfileView } from "./components/profile";
 import {
   type PostSummary,
   type PostsPage,
@@ -354,13 +355,6 @@ export default function BrowsePostsCommand() {
       onSearchTextChange={setSearchText}
       selectedItemId={selectedItemId}
       onSelectionChange={handleSelectionChange}
-      navigationTitle={
-        auth.user
-          ? auth.user.username
-          : isFeedMode
-            ? UI.browse.navigationFeed
-            : UI.browse.navigationSearch
-      }
       searchBarPlaceholder={UI.browse.searchPlaceholder}
       searchBarAccessory={
         isFeedMode ? (
@@ -579,6 +573,11 @@ function AccountSection({ auth }: { auth: AuthState }) {
     <ActionPanel.Section title={UI.browse.accountSection}>
       {auth.user ? (
         <>
+          <Action.Push
+            title={UI.browse.viewProfile}
+            icon={Icon.Person}
+            target={<ProfileView auth={auth} />}
+          />
           <Action.OpenInBrowser
             title={`@${auth.user.username}`}
             url={`${SITE_URL}/user/${encodeURIComponent(auth.user.username)}/about`}

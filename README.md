@@ -47,7 +47,7 @@ Rlibra 将 2Libra 的核心浏览与互动能力带入 Raycast，适合键盘优
 
 Rlibra 使用公开 OAuth 2.0 客户端，并采用授权码模式与 PKCE：
 
-- 本地回调地址为 `http://127.0.0.1:17654/oauth/callback`。如果端口被占用，扩展会自动回退到本机临时回环端口。
+- 本地回调使用临时回环端口，路径固定为 `/oauth/callback`；授权完成后监听立即关闭。
 - 扩展不包含服务端组件，也不包含 `client_secret`。
 - Access Token 与 Refresh Token 存储在 Raycast 的 OAuth 安全存储中，不会写入源码、日志或明文文件。
 - 令牌过期后会自动刷新；当刷新响应返回新的 Refresh Token 时，会覆盖已存储的旧值。
@@ -107,26 +107,6 @@ Rlibra 不会自动发帖、发表评论，也不会在后台执行任何金币�
 - 确认当前网络可以访问 `2libra.com`。
 - 设置标准的 `HTTP_PROXY` / `HTTPS_PROXY` 环境变量，或启用系统代理。Rlibra 会在直连与代理之间进行安全回退。
 - 结果不确定的金币操作不会反复重试。打赏请求在 2Libra 返回处理中状态时会复用同一个 `Idempotency-Key`。
-
-## 开发
-
-需要 Node.js 与 npm。
-
-```bash
-npm install
-npm run dev
-npm run build
-npm run lint
-```
-
-提交改动前请运行 `npm run build`，以验证分发构建和 TypeScript 检查。
-
-### 技术说明
-
-- Rlibra 使用 2Libra OpenAPI v1 接口与 OAuth Token 接口。
-- 所有 API 响应均按 `{ c, m, d, t }` 信封解析，字段名与 2Libra 文档保持一致。
-- OAuth 登录使用 `S256` PKCE 与本机回环回调地址。换取与刷新令牌均采用公开客户端流程，不包含 `client_secret`。
-- 登录后通过 `GET /api/v1/me` 校验会话，并读取在 Raycast 中展示的账号身份。
 
 ## 反馈与支持
 

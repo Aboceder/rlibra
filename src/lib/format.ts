@@ -112,6 +112,20 @@ export function formatDate(value: string | undefined): string {
   }).format(date);
 }
 
+export function formatDateOnly(value: string | undefined): string {
+  if (!value) return UI.common.unknown;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return formatLocalDate(date);
+}
+
+export function formatDateTime(value: string | undefined): string {
+  if (!value) return UI.common.unknown;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${formatLocalDate(date)} ${padTimePart(date.getHours())}:${padTimePart(date.getMinutes())}`;
+}
+
 function padTimePart(value: number): string {
   return String(value).padStart(2, "0");
 }
@@ -393,11 +407,18 @@ export function renderAvatar(
   source?: string,
   showPro = true,
   proSource?: string,
+  float?: "left" | "right",
 ): string {
   if (!author) return "👤";
 
+  const floatStyle =
+    float === "left"
+      ? "float:left;margin:0 16px 8px 0;"
+      : float === "right"
+        ? "float:right;margin:0 0 8px 16px;"
+        : "";
   const resolvedSource = source || fallbackAvatarUrl(author.username ?? "");
-  const avatarStyle = `width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;`;
+  const avatarStyle = `width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;${floatStyle}`;
   if (!author.is_pro || !showPro) {
     return `<img src="${escapeHtml(resolvedSource)}" width="${size}" height="${size}" alt="" align="absmiddle" style="${avatarStyle}" />`;
   }
@@ -411,7 +432,7 @@ export function renderAvatar(
     : `<circle cx="${proX + proSize / 2}" cy="${proY + proSize / 2}" r="${proSize / 2}" fill="#111111"/><text x="${proX + proSize / 2}" y="${proY + proSize / 2 + 3}" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="${Math.round(proSize * 0.65)}" font-weight="700" fill="#F5D06F">P</text>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${canvasSize}" height="${canvasSize}" viewBox="0 0 ${canvasSize} ${canvasSize}"><defs><clipPath id="avatar-circle"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></clipPath></defs><image href="${escapeHtml(resolvedSource)}" xlink:href="${escapeHtml(resolvedSource)}" x="0" y="0" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatar-circle)"/>${pro}</svg>`;
   const avatarSource = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-  return `<img src="${avatarSource}" width="${canvasSize}" height="${canvasSize}" alt="${escapeHtml(author.username ?? "")} · 2Libra Pro" title="2Libra Pro" align="absmiddle" style="width:${canvasSize}px;height:${canvasSize}px;object-fit:contain;vertical-align:middle;" />`;
+  return `<img src="${avatarSource}" width="${canvasSize}" height="${canvasSize}" alt="${escapeHtml(author.username ?? "")} · 2Libra Pro" title="2Libra Pro" align="absmiddle" style="width:${canvasSize}px;height:${canvasSize}px;object-fit:contain;vertical-align:middle;${floatStyle}" />`;
 }
 
 function renderInlineIcon(
@@ -465,8 +486,11 @@ function capsuleWidth(label: string, fontSize: number): number {
   return Math.ceil(measureTextWidth(label, fontSize) + 12);
 }
 
-function renderProName(username: string, color: string): string {
-  const fontSize = 14;
+function renderNameImage(
+  username: string,
+  color: string,
+  fontSize = 14,
+): string {
   const fontWeight = 600;
   const width = Math.max(
     1,
@@ -548,6 +572,7 @@ export function renderAuthorMarkdown(
     includeLevel?: boolean;
     tags?: string[];
     showIcons?: boolean;
+    nameSize?: number;
   } = {},
 ): string {
   if (!author || !author.username) return `**${UI.common.anonymous}**`;
@@ -557,8 +582,14 @@ export function renderAuthorMarkdown(
   const proNameColor =
     environment.appearance === "dark" ? "#FFD166" : "#CF9620";
   const name = showPro
-    ? renderProName(author.username, proNameColor)
-    : `**${author.username}**`;
+    ? renderNameImage(author.username, proNameColor, options.nameSize)
+    : options.nameSize
+      ? renderNameImage(
+          author.username,
+          environment.appearance === "dark" ? "#F2F2F7" : "#1D1D1F",
+          options.nameSize,
+        )
+      : `**${author.username}**`;
   const parts = [`${name}${icons}`];
   const identityLabels = [
     ...(options.tags ?? []),

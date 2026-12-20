@@ -47,7 +47,7 @@ No API key, client ID, or additional configuration is required.
 
 Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
 
-- The local callback listens on `http://127.0.0.1:17654/oauth/callback`. If that port is unavailable, the extension falls back to a temporary loopback port.
+- The local callback uses an ephemeral loopback port with the fixed path `/oauth/callback`; the listener closes as soon as authorization completes.
 - The extension contains no server component and no `client_secret`.
 - Access and refresh tokens are stored in Raycast's OAuth storage, not in source files, logs, or plain-text files.
 - Token refresh is automatic. When a refresh response includes a new refresh token, it replaces the stored value.
@@ -107,26 +107,6 @@ Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current
 - Confirm that `2libra.com` is reachable from your network.
 - Set the standard `HTTP_PROXY` / `HTTPS_PROXY` environment variables or enable the system proxy. Rlibra attempts direct and proxied connections and falls back when appropriate.
 - Coin-spending operations are not repeatedly retried after an uncertain result. Reward retries reuse the same `Idempotency-Key` when 2Libra reports a pending request.
-
-## Development
-
-Requires Node.js and npm.
-
-```bash
-npm install
-npm run dev
-npm run build
-npm run lint
-```
-
-Run `npm run build` before submitting changes to verify the distribution build and TypeScript checks.
-
-### Technical notes
-
-- Rlibra uses the 2Libra OpenAPI v1 endpoints and the OAuth token endpoint.
-- API responses are parsed from the `{ c, m, d, t }` envelope, with field names matching the 2Libra documentation.
-- OAuth login uses PKCE with `S256` and a loopback redirect URI. Token exchange and refresh use the public-client flow without `client_secret`.
-- `GET /api/v1/me` validates the signed-in session and provides the account identity shown in Raycast.
 
 ## Support
 
