@@ -12,7 +12,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AboutView } from "./components/about";
-import { PostDetailView } from "./components/post-detail";
+import {
+  type PostLoadMoreResult,
+  PostDetailView,
+} from "./components/post-detail";
 import { ProfileView } from "./components/profile";
 import {
   type PostSummary,
@@ -29,6 +32,19 @@ import { UI } from "./lib/strings";
 import { type AuthState, useAuth } from "./lib/use-auth";
 
 type Feed = "latest" | "hot-24h" | "hot-7d";
+
+interface PaginationState {
+  feed: Feed;
+  debouncedQuery: string;
+  isFeedMode: boolean;
+  isSearchMode: boolean;
+  page: number;
+  totalPages: number;
+  total: number;
+  posts: PostSummary[];
+  isLoading: boolean;
+  isLoadingMore: boolean;
+}
 
 const PAGE_SIZE = 20;
 const SEARCH_PAGE_SIZE = 50;
@@ -124,6 +140,19 @@ export default function BrowsePostsCommand() {
   const [avatarSources, setAvatarSources] = useState<Record<string, string>>(
     {},
   );
+  const loadMorePromiseRef = useRef<Promise<void> | null>(null);
+  const paginationRef = useRef<PaginationState>({
+    feed: "latest",
+    debouncedQuery: "",
+    isFeedMode: true,
+    isSearchMode: false,
+    page: 1,
+    totalPages: 1,
+    total: 0,
+    posts: [],
+    isLoading: true,
+    isLoadingMore: false,
+  });
 
   const avatarUrls = useMemo(
     () => [
@@ -151,6 +180,18 @@ export default function BrowsePostsCommand() {
   const isSearchPending =
     inputQuery.length >= 2 && debouncedQuery !== inputQuery;
   const isSearchMode = inputQuery.length >= 2 && debouncedQuery === inputQuery;
+
+  const paginationState = paginationRef.current;
+  paginationState.feed = feed;
+  paginationState.debouncedQuery = debouncedQuery;
+  paginationState.isFeedMode = isFeedMode;
+  paginationState.isSearchMode = isSearchMode;
+  paginationState.page = page;
+  paginationState.totalPages = totalPages;
+  paginationState.total = total;
+  paginationState.posts = posts;
+  paginationState.isLoading = isLoading;
+  paginationState.isLoadingMore = isLoadingMore;
 
   useEffect(() => {
     const query = searchText.trim();
@@ -180,14 +221,30 @@ export default function BrowsePostsCommand() {
       setPage(1);
       setTotalPages(1);
       setTotal(0);
+      loadMorePromiseRef.current = null;
+      const pagination = paginationRef.current;
+      pagination.posts = [];
+      pagination.page = 1;
+      pagination.totalPages = 1;
+      pagination.total = 0;
+      pagination.isLoading = true;
+      pagination.isLoadingMore = false;
 
       request(controller.signal)
         .then((result) => {
           if (requestId !== latestRequest.current) return;
-          setPosts(result.posts ?? []);
-          setPage(result.page ?? 1);
-          setTotalPages(result.total_pages ?? 1);
-          setTotal(result.total ?? result.posts?.length ?? 0);
+          const nextPosts = result.posts ?? [];
+          const nextPage = result.page ?? 1;
+          const nextTotalPages = result.total_pages ?? 1;
+          const nextTotal = result.total ?? nextPosts.length;
+          paginationRef.current.posts = nextPosts;
+          paginationRef.current.page = nextPage;
+          paginationRef.current.totalPages = nextTotalPages;
+          paginationRef.current.total = nextTotal;
+          setPosts(nextPosts);
+          setPage(nextPage);
+          setTotalPages(nextTotalPages);
+          setTotal(nextTotal);
         })
         .catch((reason: unknown) => {
           if (
@@ -199,7 +256,10 @@ export default function BrowsePostsCommand() {
           setError(describeError(reason));
         })
         .finally(() => {
-          if (requestId === latestRequest.current) setIsLoading(false);
+          if (requestId === latestRequest.current) {
+            paginationRef.current.isLoading = false;
+            setIsLoading(false);
+          }
         });
     },
     [],
@@ -257,71 +317,117 @@ export default function BrowsePostsCommand() {
     setReloadKey((value) => value + 1);
   }, []);
 
-  const loadMore = useCallback(async () => {
-    if (isLoading || isLoadingMore || page >= totalPages) return;
-    if (!isFeedMode && !isSearchMode) return;
+  const loadMore = useCallback(
+    async (
+      knownPostIds?: ReadonlySet<string>,
+    ): Promise<PostLoadMoreResult | undefined> => {
+      const buildResult = (): PostLoadMoreResult | undefined => {
+        const pagination = paginationRef.current;
+        if (pagination.isLoading) return undefined;
+        return {
+          posts: knownPostIds
+            ? pagination.posts.filter(
+                (post) => !knownPostIds.has(post.short_id),
+              )
+            : [],
+          hasMore: pagination.page < pagination.totalPages,
+        };
+      };
 
-    const requestId = latestRequest.current;
-    const nextPage = page + 1;
-    setIsLoadingMore(true);
-
-    try {
-      const result = isSearchMode
-        ? await searchPosts(debouncedQuery, nextPage, SEARCH_PAGE_SIZE)
-        : await fetchPage(feed, nextPage);
-      if (requestId !== latestRequest.current) return;
-
-      const nextPosts = result.posts ?? [];
-      const existingIds = new Set(posts.map((post) => post.short_id));
-      const newPosts = nextPosts.filter(
-        (post) => !existingIds.has(post.short_id),
-      );
-
-      setPosts((previous) => {
-        const seen = new Set(previous.map((post) => post.short_id));
-        return [
-          ...previous,
-          ...nextPosts.filter((post) => !seen.has(post.short_id)),
-        ];
-      });
-      if (selectedItemIdRef.current === "loading-more") {
-        const nextSelectedId =
-          newPosts[0]?.short_id ?? posts[posts.length - 1]?.short_id;
-        selectedItemIdRef.current = nextSelectedId;
-        setSelectedItemId(nextSelectedId);
+      const pending = loadMorePromiseRef.current;
+      if (pending) {
+        await pending;
+        return buildResult();
       }
-      setPage(result.page ?? nextPage);
-      setTotalPages(result.total_pages ?? totalPages);
-      setTotal(result.total ?? total);
-    } catch (reason) {
-      if (requestId !== latestRequest.current) return;
-      if (selectedItemIdRef.current === "loading-more") {
-        const nextSelectedId = posts[posts.length - 1]?.short_id;
-        selectedItemIdRef.current = nextSelectedId;
-        setSelectedItemId(nextSelectedId);
+
+      const pagination = paginationRef.current;
+      if (pagination.isLoading) return undefined;
+
+      const existing = buildResult();
+      if (knownPostIds && existing && existing.posts.length > 0) {
+        return existing;
       }
-      if (!isAbortError(reason)) {
-        void showToast({
-          style: Toast.Style.Failure,
-          title: UI.browse.loadMoreFailed,
-          message: describeError(reason),
-        });
-      }
-    } finally {
-      if (requestId === latestRequest.current) setIsLoadingMore(false);
-    }
-  }, [
-    debouncedQuery,
-    feed,
-    isFeedMode,
-    isLoading,
-    isLoadingMore,
-    isSearchMode,
-    page,
-    posts,
-    total,
-    totalPages,
-  ]);
+      if (!pagination.isFeedMode && !pagination.isSearchMode) return undefined;
+      if (pagination.page >= pagination.totalPages) return existing;
+
+      const requestId = latestRequest.current;
+      const nextPage = pagination.page + 1;
+      pagination.isLoadingMore = true;
+      setIsLoadingMore(true);
+
+      const request = (async (): Promise<void> => {
+        try {
+          const result = pagination.isSearchMode
+            ? await searchPosts(
+                pagination.debouncedQuery,
+                nextPage,
+                SEARCH_PAGE_SIZE,
+              )
+            : await fetchPage(pagination.feed, nextPage);
+          if (requestId !== latestRequest.current) return;
+
+          const nextPosts = result.posts ?? [];
+          const currentPosts = paginationRef.current.posts;
+          const existingIds = new Set(
+            currentPosts.map((post) => post.short_id),
+          );
+          const newPosts = nextPosts.filter(
+            (post) => !existingIds.has(post.short_id),
+          );
+          const mergedPosts = [...currentPosts, ...newPosts];
+          const resolvedPage = result.page ?? nextPage;
+          const resolvedTotalPages =
+            result.total_pages ?? paginationRef.current.totalPages;
+          const resolvedTotal = result.total ?? paginationRef.current.total;
+
+          paginationRef.current.posts = mergedPosts;
+          paginationRef.current.page = resolvedPage;
+          paginationRef.current.totalPages = resolvedTotalPages;
+          paginationRef.current.total = resolvedTotal;
+          setPosts(mergedPosts);
+          if (selectedItemIdRef.current === "loading-more") {
+            const nextSelectedId =
+              newPosts[0]?.short_id ?? mergedPosts.at(-1)?.short_id;
+            selectedItemIdRef.current = nextSelectedId;
+            setSelectedItemId(nextSelectedId);
+          }
+          setPage(resolvedPage);
+          setTotalPages(resolvedTotalPages);
+          setTotal(resolvedTotal);
+        } catch (reason) {
+          if (requestId !== latestRequest.current) return;
+          if (selectedItemIdRef.current === "loading-more") {
+            const nextSelectedId = paginationRef.current.posts.at(-1)?.short_id;
+            selectedItemIdRef.current = nextSelectedId;
+            setSelectedItemId(nextSelectedId);
+          }
+          if (!isAbortError(reason)) {
+            void showToast({
+              style: Toast.Style.Failure,
+              title: UI.browse.loadMoreFailed,
+              message: describeError(reason),
+            });
+          }
+        } finally {
+          if (requestId === latestRequest.current) {
+            paginationRef.current.isLoadingMore = false;
+            setIsLoadingMore(false);
+          }
+        }
+      })();
+
+      loadMorePromiseRef.current = request;
+      const clearRequest = () => {
+        if (loadMorePromiseRef.current === request) {
+          loadMorePromiseRef.current = null;
+        }
+      };
+      void request.then(clearRequest, clearRequest);
+      await request;
+      return buildResult();
+    },
+    [],
+  );
 
   const hasMore = page < totalPages;
   const visiblePosts = isShortQuery || isSearchPending ? [] : posts;
@@ -508,7 +614,9 @@ function PostActions({
   posts: PostSummary[];
   postIndex: number;
   hasMore: boolean;
-  onLoadMore: () => void;
+  onLoadMore: (
+    knownPostIds?: ReadonlySet<string>,
+  ) => Promise<PostLoadMoreResult | undefined>;
   onRefresh: () => void;
   auth: AuthState;
 }) {
@@ -527,6 +635,8 @@ function PostActions({
               summary={post}
               posts={posts}
               postIndex={postIndex}
+              hasMore={hasMore}
+              onLoadMore={onLoadMore}
             />
           }
         />
@@ -546,7 +656,9 @@ function PostActions({
           <Action
             title={UI.browse.loadMore}
             icon={Icon.ArrowDown}
-            onAction={onLoadMore}
+            onAction={() => {
+              void onLoadMore();
+            }}
           />
         ) : null}
         <Action

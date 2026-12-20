@@ -51,12 +51,21 @@ import {
 import { FullscreenLoadingView } from "./fullscreen-loading";
 import { InteractionTargetsView } from "./interaction-targets";
 
+export interface PostLoadMoreResult {
+  posts: PostSummary[];
+  hasMore: boolean;
+}
+
 interface PostDetailViewProps {
   auth: AuthState;
   shortId: string;
   summary?: PostSummary;
   posts?: PostSummary[];
   postIndex?: number;
+  hasMore?: boolean;
+  onLoadMore?: (
+    knownPostIds: ReadonlySet<string>,
+  ) => Promise<PostLoadMoreResult | undefined>;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -149,6 +158,8 @@ export function PostDetailView({
   summary,
   posts,
   postIndex,
+  hasMore,
+  onLoadMore,
 }: PostDetailViewProps) {
   const [post, setPost] = useState<PostDetailData>();
   const [comments, setComments] = useState<CommentsState>({
@@ -168,6 +179,13 @@ export function PostDetailView({
   const latestCommentsRequest = useRef(0);
   const commentsRef = useRef(comments);
   const commentsPromiseRef = useRef<Promise<CommentsState> | null>(null);
+  const [navigationPosts, setNavigationPosts] = useState<PostSummary[]>(
+    () => posts ?? [],
+  );
+  const navigationPostsRef = useRef<PostSummary[]>(posts ?? []);
+  const [navigationHasMore, setNavigationHasMore] = useState(Boolean(hasMore));
+  const navigationHasMoreRef = useRef(Boolean(hasMore));
+  const isLoadingNextRef = useRef(false);
   const [currentIndex, setCurrentIndex] = useState(() => {
     if (!posts?.length) return -1;
     if (
@@ -178,16 +196,27 @@ export function PostDetailView({
     }
     return posts.findIndex((item) => item.short_id === shortId);
   });
+  const currentIndexRef = useRef(currentIndex);
+
+  navigationPostsRef.current = navigationPosts;
+  navigationHasMoreRef.current = navigationHasMore;
+  currentIndexRef.current = currentIndex;
 
   const currentSummary =
-    currentIndex >= 0 ? (posts?.[currentIndex] ?? summary) : summary;
+    currentIndex >= 0 ? (navigationPosts[currentIndex] ?? summary) : summary;
   const currentShortId = currentSummary?.short_id ?? shortId;
   const previousSummary =
-    currentIndex > 0 ? posts?.[currentIndex - 1] : undefined;
+    currentIndex > 0 ? navigationPosts[currentIndex - 1] : undefined;
   const nextSummary =
-    posts && currentIndex >= 0 && currentIndex < posts.length - 1
-      ? posts[currentIndex + 1]
+    currentIndex >= 0 && currentIndex < navigationPosts.length - 1
+      ? navigationPosts[currentIndex + 1]
       : undefined;
+  const canLoadNextPost = Boolean(
+    currentIndex >= 0 &&
+    currentIndex === navigationPosts.length - 1 &&
+    navigationHasMore &&
+    onLoadMore,
+  );
 
   const commentsBlocked = Boolean(
     post?.access_guard && post.access_guard.passed === false,
@@ -198,13 +227,14 @@ export function PostDetailView({
   }, [comments]);
 
   const navigateTo = useCallback(
-    (index: number) => {
-      const target = posts?.[index];
-      if (!target || index === currentIndex) return;
+    (index: number, targetPosts = navigationPostsRef.current) => {
+      const target = targetPosts[index];
+      if (!target || index === currentIndexRef.current) return;
 
       latestPostRequest.current += 1;
       latestCommentsRequest.current += 1;
       commentsPromiseRef.current = null;
+      currentIndexRef.current = index;
       setPost(undefined);
       setComments({ items: [], pinned: [] });
       setError(undefined);
@@ -213,8 +243,62 @@ export function PostDetailView({
       setIsCommentsLoading(true);
       setCurrentIndex(index);
     },
-    [currentIndex, posts],
+    [],
   );
+
+  const navigatePrevious = useCallback(() => {
+    const index = currentIndexRef.current;
+    if (index > 0) navigateTo(index - 1);
+  }, [navigateTo]);
+
+  const navigateNext = useCallback(async () => {
+    const index = currentIndexRef.current;
+    const currentPosts = navigationPostsRef.current;
+    if (index < 0) return;
+
+    if (index < currentPosts.length - 1) {
+      navigateTo(index + 1, currentPosts);
+      return;
+    }
+    if (
+      !navigationHasMoreRef.current ||
+      isLoadingNextRef.current ||
+      !onLoadMore
+    ) {
+      return;
+    }
+
+    isLoadingNextRef.current = true;
+    try {
+      const knownPostIds = new Set(
+        navigationPostsRef.current.map((item) => item.short_id),
+      );
+      const result = await onLoadMore(knownPostIds);
+      if (!result) return;
+
+      navigationHasMoreRef.current = result.hasMore;
+      setNavigationHasMore(result.hasMore);
+      if (result.posts.length === 0) return;
+
+      const existingIds = new Set(
+        navigationPostsRef.current.map((item) => item.short_id),
+      );
+      const newPosts = result.posts.filter(
+        (item) => !existingIds.has(item.short_id),
+      );
+      if (newPosts.length === 0) return;
+
+      const mergedPosts = [...navigationPostsRef.current, ...newPosts];
+      navigationPostsRef.current = mergedPosts;
+      setNavigationPosts(mergedPosts);
+
+      if (currentIndexRef.current === index) {
+        navigateTo(index + 1, mergedPosts);
+      }
+    } finally {
+      isLoadingNextRef.current = false;
+    }
+  }, [navigateTo, onLoadMore]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -584,22 +668,22 @@ export function PostDetailView({
             icon={Icon.Info}
             target={<AboutView />}
           />
-          {previousSummary || nextSummary ? (
+          {previousSummary || nextSummary || canLoadNextPost ? (
             <ActionPanel.Section title={UI.post.navigationSection}>
               {previousSummary ? (
                 <Action
                   title={UI.post.previousPost}
                   icon={Icon.ArrowLeft}
                   shortcut={{ modifiers: [], key: "arrowLeft" }}
-                  onAction={() => navigateTo(currentIndex - 1)}
+                  onAction={navigatePrevious}
                 />
               ) : null}
-              {nextSummary ? (
+              {nextSummary || canLoadNextPost ? (
                 <Action
                   title={UI.post.nextPost}
                   icon={Icon.ArrowRight}
                   shortcut={{ modifiers: [], key: "arrowRight" }}
-                  onAction={() => navigateTo(currentIndex + 1)}
+                  onAction={navigateNext}
                 />
               ) : null}
             </ActionPanel.Section>
