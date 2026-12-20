@@ -3,58 +3,60 @@ import {
   ActionPanel,
   Detail,
   Icon,
-  Image,
   Keyboard,
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { getCachedAvatar, loadCircularAvatars } from "../lib/avatars";
 import {
   type Emoji,
   type PostDetail as PostDetailData,
   type PostSummary,
-  type RewardRecord,
-  describeActionError,
   describeError,
   getPost,
-  reactToTopic,
 } from "../lib/api";
 import { SITE_URL } from "../lib/constants";
 import { loadEmojis } from "../lib/emojis";
 import {
   accessGuardLabel,
-  authorLabel,
   authorRoleTag,
-  formatDate,
+  formatRelativeTime,
   postPath,
   postTypeLabel,
   postUrl,
   PRO_ICON_URL,
+  renderAvatar,
+  renderAuthorMarkdown,
   renderReactionBar,
+  renderRewardBar,
+  renderTagRow,
   renderMarkdown,
 } from "../lib/format";
-import {
-  hasMyReaction,
-  reactionEmojiValues,
-  reactionActionTitle,
-  recommendedEmojis,
-  resolveReactionActive,
-  toggleReactionState,
-} from "../lib/reactions";
+import { recommendedEmojis } from "../lib/reactions";
 import { findRewardByUser } from "../lib/rewards";
 import { UI } from "../lib/strings";
 import type { AuthState } from "../lib/use-auth";
 import { AboutView } from "./about";
-import { CommentListView } from "./comment-list";
+import {
+  type CommentsState,
+  buildCommentDisplayTree,
+  buildCommentsMarkdown,
+  buildCommentsPlainText,
+  collectCommentAvatarUrls,
+  fetchAllReplies,
+  flattenDisplayTree,
+} from "./comment-content";
 import { FullscreenLoadingView } from "./fullscreen-loading";
-import { confirmReactionAction, ReactionActions } from "./reaction-actions";
-import { RewardForm } from "./reward-form";
+import { InteractionTargetsView } from "./interaction-targets";
 
 interface PostDetailViewProps {
   auth: AuthState;
   shortId: string;
   summary?: PostSummary;
+  posts?: PostSummary[];
+  postIndex?: number;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -64,9 +66,12 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-function buildMarkdown(post: PostDetailData, emojis: Emoji[]): string {
+function buildPostMarkdown(
+  post: PostDetailData,
+  emojis: Emoji[],
+  avatarSources: Record<string, string>,
+): string {
   const title = post.title?.trim() || UI.common.untitled;
-  const attribution = UI.post.attribution(postUrl(post));
 
   if (post.access_guard && post.access_guard.passed === false) {
     const heading =
@@ -77,42 +82,163 @@ function buildMarkdown(post: PostDetailData, emojis: Emoji[]): string {
 
 > ${accessGuardLabel(post.access_guard)}
 
-${UI.post.accessDenied}${attribution}`;
+${UI.post.accessDenied}`;
   }
 
+  const roleTag = authorRoleTag(post.author?.role);
+  const showIdentity = !post.is_anonymous_author;
+  const author = renderAuthorMarkdown(post.author, {
+    includeLevel: showIdentity,
+    tags: showIdentity && roleTag ? [roleTag] : [],
+    showIcons: showIdentity,
+  });
+  const avatarUrl = post.author?.avatar_url;
+  const avatarSource = avatarUrl
+    ? (avatarSources[avatarUrl] ?? getCachedAvatar(avatarUrl))
+    : undefined;
+  const proSource =
+    avatarSources[PRO_ICON_URL] ?? getCachedAvatar(PRO_ICON_URL);
+  const avatar = renderAvatar(
+    post.author,
+    20,
+    avatarSource,
+    showIdentity,
+    proSource,
+  );
+  const metadataParts = [
+    formatRelativeTime(post.created_at),
+    UI.post.commentsCount(post.comment_count ?? 0),
+    UI.post.viewsCount(post.views ?? 0),
+  ];
+  if (post.node?.name) metadataParts.push(post.node.name);
+  if (post.type && post.type !== "normal" && post.type !== "default") {
+    metadataParts.push(postTypeLabel(post.type));
+  }
+  const header = `${avatar} ${author} ｜ ${metadataParts.join(" ｜ ")}`;
   const content = post.content?.trim();
   const body = content ? renderMarkdown(content, emojis) : UI.post.emptyContent;
-  const reactions = `\n\n${renderReactionBar(post.reactions_summary)}`;
-  return `# ${title}\n\n${body}${reactions}${attribution}`;
+  const reactionPills = renderReactionBar(post.reactions_summary);
+  const rewardBar = renderRewardBar(post.rewards, avatarSources);
+  const tagRow = renderTagRow((post.tags ?? []).map((tag) => tag.name));
+  const bottomRow = [reactionPills, rewardBar, tagRow]
+    .filter(Boolean)
+    .join(" ");
+  const bottom = bottomRow ? `\n\n${bottomRow}` : "";
+  return `# ${title}\n\n${header}\n\n${body}${bottom}`;
+}
+
+function buildMergedMarkdown(
+  post: PostDetailData,
+  commentsMarkdown: string,
+  emojis: Emoji[],
+  avatarSources: Record<string, string>,
+): string {
+  const postMarkdown = buildPostMarkdown(post, emojis, avatarSources);
+  const attribution = UI.post.attribution(postUrl(post));
+
+  if (post.access_guard && post.access_guard.passed === false) {
+    return `${postMarkdown}${attribution}`;
+  }
+
+  return `${postMarkdown}\n\n---\n\n${commentsMarkdown}${attribution}`;
 }
 
 export function PostDetailView({
   auth,
   shortId,
   summary,
+  posts,
+  postIndex,
 }: PostDetailViewProps) {
   const [post, setPost] = useState<PostDetailData>();
+  const [comments, setComments] = useState<CommentsState>({
+    items: [],
+    pinned: [],
+  });
   const [emojis, setEmojis] = useState<Emoji[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [avatarSources, setAvatarSources] = useState<Record<string, string>>(
+    {},
+  );
+  const [isPostLoading, setIsPostLoading] = useState(true);
+  const [isCommentsLoading, setIsCommentsLoading] = useState(true);
   const [error, setError] = useState<string>();
+  const [commentsError, setCommentsError] = useState<string>();
   const [reloadKey, setReloadKey] = useState(0);
-  const actionLock = useRef(false);
+  const latestPostRequest = useRef(0);
+  const latestCommentsRequest = useRef(0);
+  const commentsRef = useRef(comments);
+  const commentsPromiseRef = useRef<Promise<CommentsState> | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    if (!posts?.length) return -1;
+    if (
+      typeof postIndex === "number" &&
+      posts[postIndex]?.short_id === shortId
+    ) {
+      return postIndex;
+    }
+    return posts.findIndex((item) => item.short_id === shortId);
+  });
+
+  const currentSummary =
+    currentIndex >= 0 ? (posts?.[currentIndex] ?? summary) : summary;
+  const currentShortId = currentSummary?.short_id ?? shortId;
+  const previousSummary =
+    currentIndex > 0 ? posts?.[currentIndex - 1] : undefined;
+  const nextSummary =
+    posts && currentIndex >= 0 && currentIndex < posts.length - 1
+      ? posts[currentIndex + 1]
+      : undefined;
+
+  const commentsBlocked = Boolean(
+    post?.access_guard && post.access_guard.passed === false,
+  );
+
+  useEffect(() => {
+    commentsRef.current = comments;
+  }, [comments]);
+
+  const navigateTo = useCallback(
+    (index: number) => {
+      const target = posts?.[index];
+      if (!target || index === currentIndex) return;
+
+      latestPostRequest.current += 1;
+      latestCommentsRequest.current += 1;
+      commentsPromiseRef.current = null;
+      setPost(undefined);
+      setComments({ items: [], pinned: [] });
+      setError(undefined);
+      setCommentsError(undefined);
+      setIsPostLoading(true);
+      setIsCommentsLoading(true);
+      setCurrentIndex(index);
+    },
+    [currentIndex, posts],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
-    setIsLoading(true);
+    const requestId = ++latestPostRequest.current;
+    setIsPostLoading(true);
+    setIsCommentsLoading(true);
     setError(undefined);
 
     Promise.allSettled([
-      getPost(shortId, controller.signal),
+      getPost(currentShortId, controller.signal),
       loadEmojis(controller.signal),
     ])
       .then(([detailResult, emojiResult]) => {
-        if (controller.signal.aborted) return;
+        if (
+          controller.signal.aborted ||
+          requestId !== latestPostRequest.current
+        ) {
+          return;
+        }
 
         if (detailResult.status === "rejected") {
           setPost(undefined);
           setError(describeError(detailResult.reason));
+          setIsCommentsLoading(false);
           return;
         }
 
@@ -128,31 +254,141 @@ export function PostDetailView({
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
+        if (requestId === latestPostRequest.current) setIsPostLoading(false);
       });
 
     return () => controller.abort();
-  }, [shortId, reloadKey]);
+  }, [currentShortId, reloadKey]);
+
+  useEffect(() => {
+    if (!post || commentsBlocked) {
+      latestCommentsRequest.current += 1;
+      commentsPromiseRef.current = null;
+      if (commentsBlocked) {
+        setComments({ items: [], pinned: [] });
+        setIsCommentsLoading(false);
+      }
+      return;
+    }
+
+    const controller = new AbortController();
+    const requestId = ++latestCommentsRequest.current;
+    setIsCommentsLoading(true);
+    setCommentsError(undefined);
+
+    const request = fetchAllReplies(currentShortId, controller.signal);
+    commentsPromiseRef.current = request;
+    request
+      .then((result) => {
+        if (
+          controller.signal.aborted ||
+          requestId !== latestCommentsRequest.current
+        ) {
+          return;
+        }
+        setComments(result);
+      })
+      .catch((reason: unknown) => {
+        if (
+          controller.signal.aborted ||
+          requestId !== latestCommentsRequest.current
+        ) {
+          return;
+        }
+        const message = describeError(reason);
+        const hasExistingComments =
+          commentsRef.current.items.length > 0 ||
+          commentsRef.current.pinned.length > 0;
+        if (hasExistingComments) {
+          void showToast({
+            style: Toast.Style.Failure,
+            title: UI.comments.refreshFailed,
+            message,
+          });
+          return;
+        }
+        setCommentsError(message);
+      })
+      .finally(() => {
+        if (commentsPromiseRef.current === request) {
+          commentsPromiseRef.current = null;
+        }
+        if (requestId === latestCommentsRequest.current) {
+          setIsCommentsLoading(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+      if (commentsPromiseRef.current === request) {
+        commentsPromiseRef.current = null;
+      }
+    };
+  }, [commentsBlocked, currentShortId, post?.short_id, reloadKey]);
+
+  const waitForComments = useCallback(async () => {
+    const pending = commentsPromiseRef.current;
+    const result = pending
+      ? await pending
+      : await fetchAllReplies(currentShortId);
+    return flattenDisplayTree(
+      buildCommentDisplayTree(result.items, result.pinned),
+    );
+  }, [currentShortId]);
+
+  const avatarUrls = useMemo(() => {
+    const urls = new Set<string>();
+    if (post?.author?.avatar_url) urls.add(post.author.avatar_url);
+    if (post?.author?.is_pro) urls.add(PRO_ICON_URL);
+    for (const reward of post?.rewards ?? []) {
+      if (reward.user?.avatar_url) urls.add(reward.user.avatar_url);
+    }
+    for (const url of collectCommentAvatarUrls(comments)) urls.add(url);
+    return [...urls];
+  }, [comments, post]);
+
+  useEffect(() => {
+    if (avatarUrls.length === 0) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    loadCircularAvatars(avatarUrls, controller.signal)
+      .then((loaded) => {
+        if (cancelled || Object.keys(loaded).length === 0) return;
+        setAvatarSources((previous) => ({ ...previous, ...loaded }));
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [avatarUrls]);
+
+  const resolvedAvatarSources = useMemo(() => {
+    const result: Record<string, string> = {};
+    for (const url of avatarUrls) {
+      const source = avatarSources[url] ?? getCachedAvatar(url);
+      if (source) result[url] = source;
+    }
+    return result;
+  }, [avatarSources, avatarUrls]);
 
   const title =
-    post?.title?.trim() || summary?.title?.trim() || UI.post.detailsTitle;
-  const hasTitle = Boolean(post?.title?.trim() || summary?.title?.trim());
-  const url = post ? postUrl(post) : summary ? postUrl(summary) : SITE_URL;
-  const commentCount = post?.comment_count ?? summary?.comment_count ?? 0;
-  const postAuthorId = post?.author?.id ?? summary?.author?.id;
-  const commentsBlocked = Boolean(
-    post?.access_guard && post.access_guard.passed === false,
+    post?.title?.trim() ||
+    currentSummary?.title?.trim() ||
+    UI.post.detailsTitle;
+  const hasTitle = Boolean(
+    post?.title?.trim() || currentSummary?.title?.trim(),
   );
-  const roleTag = authorRoleTag(post?.author?.role);
-  const authorBadges = post?.author?.equipped_badges ?? [];
-  const hasAuthorIdentity = Boolean(
-    post?.author?.is_pro || authorBadges.length > 0 || roleTag,
-  );
-  const basePost = post ?? summary;
+  const url = post
+    ? postUrl(post)
+    : currentSummary
+      ? postUrl(currentSummary)
+      : SITE_URL;
+  const postAuthorId = post?.author?.id ?? currentSummary?.author?.id;
+  const basePost = post ?? currentSummary;
   const path = basePost ? postPath(basePost) : "";
-  const postTargetLabel = post
-    ? UI.post.targetLabel(post.title.trim() || post.short_id)
-    : "";
   const isSelf = Boolean(auth.user && post?.author?.id === auth.user.id);
   const isAnonymousAuthor = Boolean(post?.is_anonymous_author);
   const existingReward = auth.user
@@ -162,239 +398,116 @@ export function PostDetailView({
     () => recommendedEmojis(post?.node.main_emojis, post?.node.sub_emojis),
     [post?.node.main_emojis, post?.node.sub_emojis],
   );
-  const availablePostEmojis = useMemo(
-    () =>
-      recommendedEmojis(
-        post?.node.main_emojis,
-        post?.node.sub_emojis,
-        reactionEmojiValues(post?.reactions_summary),
-        reactionEmojiValues(post?.my_reactions),
-      ),
-    [
-      post?.my_reactions,
-      post?.node.main_emojis,
-      post?.node.sub_emojis,
-      post?.reactions_summary,
-    ],
-  );
-  const canInteract = Boolean(
+  const canReactPost = Boolean(
     auth.user &&
     post &&
     !commentsBlocked &&
-    post.access_guard?.passed !== false,
-  );
-  const canReact = Boolean(
-    canInteract &&
     !isAnonymousAuthor &&
-    post?.author?.id &&
+    post.author?.id &&
     post.node?.id &&
     path,
+  );
+  const canRewardPost = Boolean(
+    auth.user &&
+    post &&
+    !commentsBlocked &&
+    !isSelf &&
+    !isAnonymousAuthor &&
+    !existingReward,
+  );
+  const displayComments = useMemo(
+    () => buildCommentDisplayTree(comments.items, comments.pinned),
+    [comments.items, comments.pinned],
+  );
+  const flattened = useMemo(
+    () => flattenDisplayTree(displayComments),
+    [displayComments],
+  );
+  const plainText = useMemo(
+    () => buildCommentsPlainText(flattened, postAuthorId),
+    [flattened, postAuthorId],
+  );
+  const hasCommentTargets = useMemo(() => {
+    if (!auth.user || !post || commentsBlocked) return false;
+    const userId = auth.user.id;
+
+    return flattened.some(({ comment }) => {
+      if (comment.is_deleted) return false;
+      const isCommentSelf = Boolean(
+        comment.author?.id && comment.author.id === userId,
+      );
+      const existingCommentReward = findRewardByUser(comment.rewards, userId);
+      const canReactComment = Boolean(
+        comment.author?.id &&
+        basePost?.node.id &&
+        path &&
+        nodeEmojis.length > 0,
+      );
+      const canRewardComment = Boolean(
+        comment.author && !isCommentSelf && !existingCommentReward,
+      );
+      return canReactComment || canRewardComment;
+    });
+  }, [
+    auth.user,
+    basePost?.node.id,
+    commentsBlocked,
+    flattened,
+    nodeEmojis.length,
+    path,
+    post,
+  ]);
+  const showInteractionAction = Boolean(
+    auth.user &&
+    post &&
+    !commentsBlocked &&
+    (canReactPost || canRewardPost || hasCommentTargets),
   );
 
   const markdown = useMemo(() => {
     if (error) return UI.post.loadFailed(error);
     if (!post) return UI.post.loading;
-    return buildMarkdown(post, emojis);
-  }, [emojis, error, post]);
 
-  const metadata = post ? (
-    <Detail.Metadata>
-      <Detail.Metadata.Label
-        title={UI.post.metadataAuthor}
-        text={authorLabel(post.author, true)}
-        icon={
-          post.author?.avatar_url
-            ? {
-                source: post.author.avatar_url,
-                mask: Image.Mask.Circle,
-                fallback: Icon.Person,
-              }
-            : post.author
-              ? Icon.Person
-              : Icon.EyeDisabled
-        }
-      />
-      {hasAuthorIdentity ? (
-        <Detail.Metadata.TagList title={UI.post.metadataIdentity}>
-          {post.author?.is_pro ? (
-            <Detail.Metadata.TagList.Item
-              icon={{
-                source: PRO_ICON_URL,
-                fallback: Icon.Star,
-              }}
-            />
-          ) : null}
-          {authorBadges.map((equipped, index) => {
-            const badge = equipped.badge;
-            const iconUrl = badge?.icon_url ?? badge?.icon_url_large;
-            if (!iconUrl) return null;
-
-            return (
-              <Detail.Metadata.TagList.Item
-                key={equipped.id ?? `${badge?.code ?? "badge"}-${index}`}
-                icon={{
-                  source: iconUrl,
-                  fallback: Icon.Star,
-                }}
-                text={badge?.name}
-              />
-            );
-          })}
-          {roleTag ? <Detail.Metadata.TagList.Item text={roleTag} /> : null}
-        </Detail.Metadata.TagList>
-      ) : null}
-      <Detail.Metadata.Label
-        title={UI.post.metadataNode}
-        text={
-          post.node
-            ? `${post.node.name} (${post.node.slug})`
-            : UI.common.unknownNode
-        }
-        icon={Icon.Globe}
-      />
-      {post.tags?.length ? (
-        <Detail.Metadata.Label
-          title={UI.post.metadataTags}
-          text={post.tags.map((tag) => tag.name).join(UI.post.tagSeparator)}
-          icon={Icon.Tag}
-        />
-      ) : null}
-      <Detail.Metadata.Label
-        title={UI.post.metadataPublished}
-        text={formatDate(post.created_at)}
-        icon={Icon.Clock}
-      />
-      <Detail.Metadata.Label
-        title={UI.post.metadataViewsComments}
-        text={`${post.views ?? 0} / ${post.comment_count ?? 0}`}
-        icon={Icon.Eye}
-      />
-      <Detail.Metadata.Label
-        title={UI.post.metadataType}
-        text={postTypeLabel(post.type)}
-        icon={Icon.Document}
-      />
-      {post.access_guard && post.access_guard.passed === false ? (
-        <Detail.Metadata.Label
-          title={UI.post.metadataAccessRestriction}
-          text={accessGuardLabel(post.access_guard)}
-          icon={Icon.XMarkCircle}
-        />
-      ) : null}
-      {existingReward ? (
-        <Detail.Metadata.Label
-          title={UI.post.metadataMyReward}
-          text={
-            existingReward.amount !== undefined
-              ? UI.common.coins(existingReward.amount)
-              : UI.post.rewarded
-          }
-          icon={Icon.Gift}
-        />
-      ) : null}
-    </Detail.Metadata>
-  ) : undefined;
-
-  const refresh = () => setReloadKey((value) => value + 1);
-
-  const handleRewarded = (record: RewardRecord | null): void => {
-    if (record && auth.user) {
-      const localRecord: RewardRecord = {
-        ...record,
-        user_id: record.user_id ?? auth.user.id,
-      };
-      setPost((previous) => {
-        if (
-          !previous ||
-          findRewardByUser(previous.rewards, auth.user?.id) !== undefined
-        ) {
-          return previous;
-        }
-        return {
-          ...previous,
-          rewards: [...(previous.rewards ?? []), localRecord],
-        };
-      });
-    }
-    refresh();
-  };
-
-  const handleReact = async (emoji: string): Promise<void> => {
-    if (!post?.author?.id || !post.node?.id || !path || actionLock.current) {
-      return;
-    }
-
-    const wasActive = hasMyReaction(
-      post.my_reactions,
-      post.reactions_summary,
-      emoji,
-    );
-    actionLock.current = true;
-
-    try {
-      const confirmed = await confirmReactionAction({
-        active: wasActive,
-        emoji,
-        isSelf,
-        target: "post",
-        targetLabel: postTargetLabel,
-      });
-      if (!confirmed) return;
-
-      const toast = await showToast({
-        style: Toast.Style.Animated,
-        title: UI.reactions.adding,
-        message: emoji,
-      });
-
-      try {
-        const result = await reactToTopic(shortId, {
-          emoji,
-          recUserId: post.author.id,
-          path,
-          postTitle: (post.title ?? "").slice(0, 500),
-          nodeId: post.node.id,
-        });
-        const active = resolveReactionActive(result, !wasActive);
-        setPost((previous) => {
-          if (!previous) return previous;
-          if (
-            hasMyReaction(
-              previous.my_reactions,
-              previous.reactions_summary,
-              emoji,
-            ) === active
-          ) {
-            return previous;
-          }
-          const toggled = toggleReactionState(
-            previous.reactions_summary,
-            previous.my_reactions,
-            emoji,
-          );
-          return {
-            ...previous,
-            reactions_summary: toggled.summary,
-            my_reactions: toggled.myReactions,
-          };
-        });
-        toast.style = Toast.Style.Success;
-        toast.title = active
-          ? UI.reactions.added(emoji)
-          : UI.reactions.removed(emoji);
-        toast.message = undefined;
-      } catch (error) {
-        toast.style = Toast.Style.Failure;
-        toast.title = UI.reactions.failed;
-        toast.message = describeActionError(error);
-        setReloadKey((value) => value + 1);
+    let commentsMarkdown = "";
+    if (!commentsBlocked) {
+      if (commentsError) {
+        commentsMarkdown = UI.comments.loadFailed(commentsError);
+      } else if (isCommentsLoading && flattened.length === 0) {
+        commentsMarkdown = UI.comments.loading;
+      } else {
+        commentsMarkdown = buildCommentsMarkdown(
+          displayComments,
+          emojis,
+          resolvedAvatarSources,
+          postAuthorId,
+        );
       }
-    } finally {
-      actionLock.current = false;
     }
-  };
 
-  if (isLoading && !post && !error) {
+    return buildMergedMarkdown(
+      post,
+      commentsMarkdown,
+      emojis,
+      resolvedAvatarSources,
+    );
+  }, [
+    commentsBlocked,
+    commentsError,
+    displayComments,
+    emojis,
+    error,
+    flattened.length,
+    isCommentsLoading,
+    post,
+    postAuthorId,
+    resolvedAvatarSources,
+  ]);
+
+  const refresh = useCallback(() => {
+    setReloadKey((value) => value + 1);
+  }, []);
+
+  if (isPostLoading && !post && !error) {
     return (
       <FullscreenLoadingView navigationTitle={title} title={UI.post.loading} />
     );
@@ -402,10 +515,10 @@ export function PostDetailView({
 
   return (
     <Detail
-      isLoading={isLoading}
+      key={currentShortId}
+      isLoading={isPostLoading}
       navigationTitle={title}
       markdown={markdown}
-      metadata={metadata}
       actions={
         <ActionPanel>
           {error ? (
@@ -416,66 +529,31 @@ export function PostDetailView({
               onAction={refresh}
             />
           ) : null}
-          {!commentsBlocked ? (
+          {post && showInteractionAction ? (
             <Action.Push
-              title={UI.post.viewComments(commentCount)}
-              icon={Icon.SpeechBubble}
+              title={UI.interactions.open}
+              icon={Icon.Emoji}
               target={
-                <CommentListView
+                <InteractionTargetsView
                   auth={auth}
-                  shortId={shortId}
-                  postUrl={url}
-                  postPath={path}
-                  commentCount={commentCount}
+                  post={post}
+                  comments={flattened}
+                  commentsLoading={isCommentsLoading}
                   nodeEmojis={nodeEmojis}
-                  nodeId={basePost?.node.id}
+                  avatarSources={resolvedAvatarSources}
+                  postPath={path}
                   postAuthorId={postAuthorId}
+                  waitForComments={waitForComments}
+                  onChanged={refresh}
                 />
               }
             />
           ) : null}
-          {post && canReact ? (
-            <ReactionActions
-              emojis={availablePostEmojis}
-              isActive={(emoji) =>
-                hasMyReaction(post.my_reactions, post.reactions_summary, emoji)
-              }
-              getTitle={(emoji) =>
-                reactionActionTitle(
-                  "post",
-                  emoji,
-                  hasMyReaction(
-                    post.my_reactions,
-                    post.reactions_summary,
-                    emoji,
-                  ),
-                  isSelf,
-                )
-              }
-              onSelect={handleReact}
-            />
-          ) : null}
-          {post &&
-          canInteract &&
-          !isSelf &&
-          !isAnonymousAuthor &&
-          !existingReward ? (
-            <Action.Push
-              title={UI.post.reward}
-              icon={Icon.Gift}
-              target={
-                <RewardForm
-                  target={{
-                    type: "post",
-                    id: post.id,
-                    label: postTargetLabel,
-                  }}
-                  path={path || undefined}
-                  isSelf={isSelf || isAnonymousAuthor}
-                  existingReward={existingReward}
-                  onRewarded={handleRewarded}
-                />
-              }
+          {!commentsBlocked && flattened.length > 0 ? (
+            <Action.CopyToClipboard
+              title={UI.comments.copyAll}
+              content={plainText}
+              icon={Icon.CopyClipboard}
             />
           ) : null}
           <Action.OpenInBrowser
@@ -506,6 +584,26 @@ export function PostDetailView({
             icon={Icon.Info}
             target={<AboutView />}
           />
+          {previousSummary || nextSummary ? (
+            <ActionPanel.Section title={UI.post.navigationSection}>
+              {previousSummary ? (
+                <Action
+                  title={UI.post.previousPost}
+                  icon={Icon.ArrowLeft}
+                  shortcut={{ modifiers: [], key: "arrowLeft" }}
+                  onAction={() => navigateTo(currentIndex - 1)}
+                />
+              ) : null}
+              {nextSummary ? (
+                <Action
+                  title={UI.post.nextPost}
+                  icon={Icon.ArrowRight}
+                  shortcut={{ modifiers: [], key: "arrowRight" }}
+                  onAction={() => navigateTo(currentIndex + 1)}
+                />
+              ) : null}
+            </ActionPanel.Section>
+          ) : null}
         </ActionPanel>
       }
     />
