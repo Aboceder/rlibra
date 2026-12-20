@@ -101,6 +101,9 @@ export const UI = {
     navigationSection: "切换帖子",
     previousPost: "上一篇",
     nextPost: "下一篇",
+    reward: "打赏帖子",
+    signInToReward: "登录后打赏",
+    rewardOwnPostUnavailable: "不能打赏自己的帖子",
   },
   comments: {
     deletedBold: "**该评论已删除**",
@@ -155,8 +158,12 @@ export const UI = {
   rewards: {
     navigationTitle: "打赏",
     targetLabel: "打赏对象",
+    commentContentLabel: "评论内容",
     balanceLabel: "当前余额",
     amountLabel: "打赏金额",
+    randomAmountLabel: "随机金额",
+    randomAmountInfo: (min: number, max: number) =>
+      `提交时会从 ${min}–${max} 金币中随机选择一个整数`,
     limitsLabel: "限制",
     amountPlaceholder: (min: number, max: number) => `${min}–${max}`,
     amountInfo: "由你填写金额；提交后会再次确认，金币支出不可撤销。",
