@@ -66,7 +66,7 @@ function topLevelFloor(floorPath: string): string {
 }
 
 function renderFloorLabel(floorPath: string): string {
-  return renderCapsulePill(`Floor ${topLevelFloor(floorPath)}`, {
+  return renderCapsulePill(`#${topLevelFloor(floorPath)}`, {
     align: "right",
     textColor: "#F98B4B",
     fontSize: 13,
