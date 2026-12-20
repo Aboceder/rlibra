@@ -97,6 +97,9 @@ export const UI = {
     commentsCount: (count: number) => `${count} 条回复`,
     viewsCount: (count: number) => `${count} 次浏览`,
     copyTitle: "复制标题",
+    navigationSection: "切换帖子",
+    previousPost: "上一篇",
+    nextPost: "下一篇",
   },
   comments: {
     deletedBold: "**该评论已删除**",

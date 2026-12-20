@@ -55,6 +55,8 @@ interface PostDetailViewProps {
   auth: AuthState;
   shortId: string;
   summary?: PostSummary;
+  posts?: PostSummary[];
+  postIndex?: number;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -145,6 +147,8 @@ export function PostDetailView({
   auth,
   shortId,
   summary,
+  posts,
+  postIndex,
 }: PostDetailViewProps) {
   const [post, setPost] = useState<PostDetailData>();
   const [comments, setComments] = useState<CommentsState>({
@@ -164,6 +168,26 @@ export function PostDetailView({
   const latestCommentsRequest = useRef(0);
   const commentsRef = useRef(comments);
   const commentsPromiseRef = useRef<Promise<CommentsState> | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    if (!posts?.length) return -1;
+    if (
+      typeof postIndex === "number" &&
+      posts[postIndex]?.short_id === shortId
+    ) {
+      return postIndex;
+    }
+    return posts.findIndex((item) => item.short_id === shortId);
+  });
+
+  const currentSummary =
+    currentIndex >= 0 ? (posts?.[currentIndex] ?? summary) : summary;
+  const currentShortId = currentSummary?.short_id ?? shortId;
+  const previousSummary =
+    currentIndex > 0 ? posts?.[currentIndex - 1] : undefined;
+  const nextSummary =
+    posts && currentIndex >= 0 && currentIndex < posts.length - 1
+      ? posts[currentIndex + 1]
+      : undefined;
 
   const commentsBlocked = Boolean(
     post?.access_guard && post.access_guard.passed === false,
@@ -173,6 +197,25 @@ export function PostDetailView({
     commentsRef.current = comments;
   }, [comments]);
 
+  const navigateTo = useCallback(
+    (index: number) => {
+      const target = posts?.[index];
+      if (!target || index === currentIndex) return;
+
+      latestPostRequest.current += 1;
+      latestCommentsRequest.current += 1;
+      commentsPromiseRef.current = null;
+      setPost(undefined);
+      setComments({ items: [], pinned: [] });
+      setError(undefined);
+      setCommentsError(undefined);
+      setIsPostLoading(true);
+      setIsCommentsLoading(true);
+      setCurrentIndex(index);
+    },
+    [currentIndex, posts],
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     const requestId = ++latestPostRequest.current;
@@ -181,7 +224,7 @@ export function PostDetailView({
     setError(undefined);
 
     Promise.allSettled([
-      getPost(shortId, controller.signal),
+      getPost(currentShortId, controller.signal),
       loadEmojis(controller.signal),
     ])
       .then(([detailResult, emojiResult]) => {
@@ -215,7 +258,7 @@ export function PostDetailView({
       });
 
     return () => controller.abort();
-  }, [shortId, reloadKey]);
+  }, [currentShortId, reloadKey]);
 
   useEffect(() => {
     if (!post || commentsBlocked) {
@@ -233,7 +276,7 @@ export function PostDetailView({
     setIsCommentsLoading(true);
     setCommentsError(undefined);
 
-    const request = fetchAllReplies(shortId, controller.signal);
+    const request = fetchAllReplies(currentShortId, controller.signal);
     commentsPromiseRef.current = request;
     request
       .then((result) => {
@@ -281,15 +324,17 @@ export function PostDetailView({
         commentsPromiseRef.current = null;
       }
     };
-  }, [commentsBlocked, post?.short_id, reloadKey, shortId]);
+  }, [commentsBlocked, currentShortId, post?.short_id, reloadKey]);
 
   const waitForComments = useCallback(async () => {
     const pending = commentsPromiseRef.current;
-    const result = pending ? await pending : await fetchAllReplies(shortId);
+    const result = pending
+      ? await pending
+      : await fetchAllReplies(currentShortId);
     return flattenDisplayTree(
       buildCommentDisplayTree(result.items, result.pinned),
     );
-  }, [shortId]);
+  }, [currentShortId]);
 
   const avatarUrls = useMemo(() => {
     const urls = new Set<string>();
@@ -330,11 +375,19 @@ export function PostDetailView({
   }, [avatarSources, avatarUrls]);
 
   const title =
-    post?.title?.trim() || summary?.title?.trim() || UI.post.detailsTitle;
-  const hasTitle = Boolean(post?.title?.trim() || summary?.title?.trim());
-  const url = post ? postUrl(post) : summary ? postUrl(summary) : SITE_URL;
-  const postAuthorId = post?.author?.id ?? summary?.author?.id;
-  const basePost = post ?? summary;
+    post?.title?.trim() ||
+    currentSummary?.title?.trim() ||
+    UI.post.detailsTitle;
+  const hasTitle = Boolean(
+    post?.title?.trim() || currentSummary?.title?.trim(),
+  );
+  const url = post
+    ? postUrl(post)
+    : currentSummary
+      ? postUrl(currentSummary)
+      : SITE_URL;
+  const postAuthorId = post?.author?.id ?? currentSummary?.author?.id;
+  const basePost = post ?? currentSummary;
   const path = basePost ? postPath(basePost) : "";
   const isSelf = Boolean(auth.user && post?.author?.id === auth.user.id);
   const isAnonymousAuthor = Boolean(post?.is_anonymous_author);
@@ -462,6 +515,7 @@ export function PostDetailView({
 
   return (
     <Detail
+      key={currentShortId}
       isLoading={isPostLoading}
       navigationTitle={title}
       markdown={markdown}
@@ -530,6 +584,26 @@ export function PostDetailView({
             icon={Icon.Info}
             target={<AboutView />}
           />
+          {previousSummary || nextSummary ? (
+            <ActionPanel.Section title={UI.post.navigationSection}>
+              {previousSummary ? (
+                <Action
+                  title={UI.post.previousPost}
+                  icon={Icon.ArrowLeft}
+                  shortcut={{ modifiers: [], key: "arrowLeft" }}
+                  onAction={() => navigateTo(currentIndex - 1)}
+                />
+              ) : null}
+              {nextSummary ? (
+                <Action
+                  title={UI.post.nextPost}
+                  icon={Icon.ArrowRight}
+                  shortcut={{ modifiers: [], key: "arrowRight" }}
+                  onAction={() => navigateTo(currentIndex + 1)}
+                />
+              ) : null}
+            </ActionPanel.Section>
+          ) : null}
         </ActionPanel>
       }
     />

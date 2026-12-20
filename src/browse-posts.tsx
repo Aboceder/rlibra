@@ -447,7 +447,7 @@ export default function BrowsePostsCommand() {
         />
       ) : (
         <>
-          {visiblePosts.map((post) => (
+          {visiblePosts.map((post, postIndex) => (
             <List.Item
               key={post.short_id}
               id={post.short_id}
@@ -477,6 +477,8 @@ export default function BrowsePostsCommand() {
               actions={
                 <PostActions
                   post={post}
+                  posts={visiblePosts}
+                  postIndex={postIndex}
                   hasMore={hasMore}
                   onLoadMore={loadMore}
                   onRefresh={refresh}
@@ -501,12 +503,16 @@ export default function BrowsePostsCommand() {
 
 function PostActions({
   post,
+  posts,
+  postIndex,
   hasMore,
   onLoadMore,
   onRefresh,
   auth,
 }: {
   post: PostSummary;
+  posts: PostSummary[];
+  postIndex: number;
   hasMore: boolean;
   onLoadMore: () => void;
   onRefresh: () => void;
@@ -525,6 +531,8 @@ function PostActions({
               auth={auth}
               shortId={post.short_id}
               summary={post}
+              posts={posts}
+              postIndex={postIndex}
             />
           }
         />
