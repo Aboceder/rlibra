@@ -111,6 +111,7 @@ export const UI = {
     noneMarkdown: "_暂无评论_",
     pinnedPrefix: "[置顶] ",
     loadFailed: (error: string) => `**评论加载失败**\n\n${error}`,
+    loadFailedTitle: "评论加载失败",
     refreshFailed: "评论刷新失败",
     loading: "正在加载评论…",
     copyAll: "复制全部评论",
@@ -163,7 +164,7 @@ export const UI = {
     amountLabel: "打赏金额",
     randomAmountLabel: "随机金额",
     randomAmountInfo: (min: number, max: number) =>
-      `提交时会从 ${min}–${max} 金币中随机选择一个整数`,
+      `提交时会从 ${min}–${max} 金币中随机选择一个整数并立即打赏，成功后通过提示显示实际金额`,
     limitsLabel: "限制",
     amountPlaceholder: (min: number, max: number) => `${min}–${max}`,
     amountInfo: "由你填写金额；提交后会再次确认，金币支出不可撤销。",
@@ -247,7 +248,7 @@ export const UI = {
 - \`read:economy\`：读取你的金币余额。
 - \`write:economy\`：提交打赏及可能产生金币变动的互动。
 
-表态按 2Libra 站内规则计费：普通表态 20 金币；点赞或爱心表态对帖子为 45 金币（作者 +24）、对评论为 35 金币（作者 +16）。每次发送表态前都会展示金额并确认。打赏前会展示当前余额和金额，并再次确认。
+表态按 2Libra 站内规则计费：普通表态 20 金币；点赞或爱心表态对帖子为 45 金币（作者 +24）、对评论为 35 金币（作者 +16）。每次发送表态前都会展示金额并确认。打赏前会展示当前余额；固定金额会再次确认，随机金额模式会在提交时选出 100–500 金币并立即打赏，成功后通过提示显示实际金额。
 
 打赏金额为 100 至 500 金币，并受每人每日 3,000、每应用每日 20,000 金币的额度限制。不能打赏自己的内容，也不能重复打赏同一帖子或评论。
 
