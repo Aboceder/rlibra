@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "rlibra-2libra-reader",
-  "title": "Rlibra - 2Libra Reader",
+  "name": "rlibra",
+  "title": "Rlibra",
   "description": "浏览 2Libra 帖子与评论，搜索全站帖子，登录后可表态或打赏。",
   "icon": "icon.png",
   "author": "Aboceder",
