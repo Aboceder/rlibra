@@ -2,13 +2,13 @@ English | [简体中文](README.md)
 
 # Rlibra
 
-Browse 2Libra posts, comments, reactions, and rewards from Raycast.
+Browse 2Libra, read and write comments, and react or reward content from Raycast.
 
 > Rlibra is an independent, unofficial client for 2Libra. It is not affiliated with, endorsed by, or operated by 2Libra.
 
 ## Overview
 
-Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interaction. Anonymous browsing works out of the box. Signing in is optional and adds account identity, personalized fields, higher read quotas, reactions, and rewards.
+Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interaction. Anonymous browsing works out of the box. Signing in is optional and adds account identity, personalized fields, higher read quotas, comments, reactions, and rewards.
 
 ## Features
 
@@ -17,6 +17,7 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 - **Full-site search**: enter at least two characters to search 2Libra posts. Results paginate automatically.
 - **Unified details**: read the post and its comments in one continuous Markdown view, including images, emoji shortcodes, author badges, node details, tags, view counts, and access restrictions.
 - **Threaded comments**: read pinned comments and nested replies with floor references, linked user mentions, circular avatars, and reaction summaries.
+- **Comments**: write top-level comments and threaded replies in Markdown, insert 2Libra emoji, and preview before posting.
 - **Optional 2Libra sign-in**: authenticate through OAuth 2.0 with PKCE using a local loopback callback. No backend service or client secret is required.
 - **Reactions**: react to posts and comments after signing in. Each action shows its coin cost and requires confirmation.
 - **Rewards**: reward posts and comments with 100 to 500 coins after reviewing the balance. Fixed amounts are confirmed before submission; random mode rewards immediately and reports the chosen amount.
@@ -26,7 +27,7 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 
 | Command      | Description                                                                                                                          |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Browse Posts | Browse 2Libra feeds and search results, read posts and comments in one detail view, and use unified signed-in reactions and rewards. |
+| Browse Posts | Browse 2Libra feeds and search results, read and write comments, view your profile, and interact after signing in. |
 
 ## Setup
 
@@ -35,13 +36,13 @@ No API key, client ID, or additional configuration is required.
 1. Open Raycast and run **Browse Posts**.
 2. Clear the search field to browse feeds, or enter at least two characters to search 2Libra.
 3. Select a post to read its content and comments in the same detail view.
-4. To react or reward, open the Action Panel, choose **React / Reward…**, then select the post or a comment from the unified list.
+4. To write a comment, choose **Write Comment**. To reply, react, or reward, open the Action Panel and choose **Interact...**, then select a post or comment.
 
 ### Anonymous and signed-in behavior
 
 - Anonymous browsing uses 2Libra's public read endpoints.
 - Signed-in requests include your Bearer token, which can provide account-specific fields and higher read quotas.
-- Reactions, coin balance checks, and rewards are available only after signing in.
+- Comments, reactions, coin balance checks, rewards, and profile details are available only after signing in.
 
 ## Account and OAuth
 
@@ -60,11 +61,18 @@ Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
 | --------------- | ---------------------------------------------------------------------------- |
 | `profile`       | Display the signed-in user's identity.                                       |
 | `read`          | Read posts, comments, and user content with authenticated fields and quotas. |
+| `write:comment` | Publish comments and replies when you submit them.                            |
 | `interact`      | Send or remove reactions on posts and comments.                              |
 | `read:economy`  | Read the current coin balance.                                               |
 | `write:economy` | Submit rewards and other coin-spending interactions.                         |
 
-Rlibra does not create posts, publish comments, or run background coin operations.
+Rlibra does not create posts or run background coin operations. Comments and replies are published only when you submit them.
+
+## Comments and Replies
+
+Signed-in users can write top-level comments and threaded replies. The composer supports Raycast's Markdown shortcuts, 2Libra emoji shortcodes, and a read-only preview before posting. Replies follow 2Libra's reply levels, and comments closed by the post author cannot be replied to.
+
+Existing sign-in tokens need a new sign-in to grant `write:comment`.
 
 ## Interactions and Coin Costs
 
@@ -101,13 +109,14 @@ Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current
 - Keep Raycast and the browser window open until the callback page reports success.
 - The callback server runs only while sign-in is in progress and closes afterward.
 - If authorization times out or is canceled, retry from the Action Panel.
-- If interaction actions are missing after an update, sign out and sign in again so 2Libra issues a token with the current scopes.
+- If interaction or comment actions are missing after an update, sign out and sign in again so 2Libra issues a token with the current scopes.
 
 ### Network requests fail
 
 - Confirm that `2libra.com` is reachable from your network.
 - Set the standard `HTTP_PROXY` / `HTTPS_PROXY` environment variables or enable the system proxy. Rlibra attempts direct and proxied connections and falls back when appropriate.
 - Coin-spending operations are not repeatedly retried after an uncertain result. Reward retries reuse the same `Idempotency-Key` when 2Libra reports a pending request.
+- Comment submissions reuse the same `Idempotency-Key` when retrying an unchanged draft.
 
 ## Support
 

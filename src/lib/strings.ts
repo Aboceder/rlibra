@@ -115,10 +115,43 @@ export const UI = {
     refreshFailed: "评论刷新失败",
     loading: "正在加载评论…",
     copyAll: "复制全部评论",
+    write: "写评论",
+    writeTitle: "写评论",
+    reply: "回复",
+    replyTitle: "回复评论",
+    signInToComment: "登录后评论",
+    signInToReply: "登录后回复",
+    closed: "评论已关闭",
+    targetLabel: "评论对象",
+    postTargetLabel: (title: string) => `帖子《${title}》`,
+    replyTargetLabel: (floor: string, author?: string) =>
+      author ? `评论 ${floor} · @${author}` : `评论 ${floor}`,
+    replyContextLabel: "回复对象",
+    contentLabel: "评论内容",
+    contentPlaceholder: "用 Markdown 写评论…",
+    markdownHint:
+      "已启用 Markdown 快捷键；可通过表情下拉插入表情，并在 Action Panel 中预览。",
+    contentRequired: "请输入评论内容。",
+    contentTooLong: (max: number) => `评论不能超过 ${max} 个字符。`,
+    submitComment: "发表评论",
+    submitReply: "发表回复",
+    preview: "预览 Markdown",
+    previewTitle: "评论预览",
+    previewEmpty: "_暂无可预览内容_",
+    backToEdit: "返回编辑",
+    insertEmoji: "插入表情",
+    chooseEmoji: "选择表情…",
+    searchEmojiPlaceholder: "搜索表情…",
+    emojiLoadFailedTitle: "表情加载失败",
+    emojiLoadFailedMessage: "表情选择暂不可用，你仍可手动输入表情短码。",
+    submitting: "正在发表评论",
+    commentSuccess: "评论已发表",
+    replySuccess: "回复已发表",
+    submitFailedTitle: "评论发表失败",
   },
   interactions: {
-    open: "表态 / 打赏…",
-    navigationTitle: "表态 / 打赏",
+    open: "互动…",
+    navigationTitle: "互动",
     searchPlaceholder: "搜索帖子或评论…",
     postKind: "帖子",
     targetLabel: (label: string) => `评论（${label}）`,
@@ -232,7 +265,7 @@ export const UI = {
     markdown: (extensionTitle: string, developerName: string) =>
       `# ${extensionTitle}
 
-浏览 2Libra 公开帖子与评论，支持匿名使用，也可选择登录获取账号身份、个性化字段与更高读取配额。
+浏览 2Libra 公开帖子与评论，支持匿名使用；登录后可评论、表态、打赏，并获取账号身份、个性化字段与更高读取配额。
 
 本应用由 ${developerName} 独立开发运营，与 2Libra 无隶属或合作关系。
 
@@ -244,6 +277,7 @@ export const UI = {
 
 - \`profile\`：读取当前登录用户的公开资料，用于展示账号身份。
 - \`read\`：携带令牌浏览公开帖子、评论与用户内容，获得更高配额与个性化字段。
+- \`write:comment\`：在你主动提交时发布评论和回复。
 - \`interact\`：对帖子和评论进行表态。
 - \`read:economy\`：读取你的金币余额。
 - \`write:economy\`：提交打赏及可能产生金币变动的互动。
@@ -252,7 +286,7 @@ export const UI = {
 
 打赏金额为 100 至 500 金币，并受每人每日 3,000、每应用每日 20,000 金币的额度限制。不能打赏自己的内容，也不能重复打赏同一帖子或评论。
 
-已有登录令牌的用户需要退出后重新登录，才能取得新增权限；应用本身也需在 2Libra 获得 \`interact\`、\`read:economy\`、\`write:economy\` 权限。你可以随时在 2Libra 的「授权应用」页面撤销本应用的授权。当前版本不会发帖、评论或自动执行任何金币操作。`,
+已有登录令牌的用户需要退出后重新登录，才能取得新增权限；应用本身也需在 2Libra 获得 \`write:comment\`、\`interact\`、\`read:economy\`、\`write:economy\` 权限。你可以随时在 2Libra 的「授权应用」页面撤销本应用的授权。当前版本不会发帖，也不会自动执行任何金币操作；评论和回复仅在你主动提交时发布。`,
   },
   auth: {
     expiredMessage: "登录已过期，请重新登录",

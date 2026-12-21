@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rlibra",
   "title": "Rlibra",
-  "description": "浏览 2Libra 帖子与评论，搜索全站帖子，登录后可表态或打赏。",
+  "description": "浏览 2Libra 帖子与评论，搜索全站帖子，登录后可评论、表态或打赏。",
   "icon": "icon.png",
   "author": "Aboceder",
   "platforms": ["macOS", "Windows"],
@@ -19,7 +19,7 @@
     {
       "name": "browse-posts",
       "title": "Browse Posts",
-      "description": "浏览 2Libra 热门帖子，搜索全站帖子，在同一详情页阅读评论，并统一表态或打赏。",
+      "description": "浏览和搜索 2Libra 帖子，阅读评论，登录后可评论或互动。",
       "mode": "view"
     }
   ],
