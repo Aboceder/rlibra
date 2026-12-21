@@ -10,6 +10,12 @@ import type {
   PostSummary,
   RewardRecord,
 } from "./api";
+import {
+  createEmojiLookup,
+  EMPTY_EMOJI_LOOKUP,
+  replaceEmojiShortcodes,
+  type EmojiLookup,
+} from "./emojis";
 import { UI } from "./strings";
 
 type AuthorLike = {
@@ -274,21 +280,24 @@ export function renderMarkdown(content: string, emojis: Emoji[]): string {
   if (!content) return content;
 
   const linkedContent = linkMentions(content);
-  const emojiByCode = new Map(emojis.map((emoji) => [emoji.code, emoji]));
+  const emojiLookup = createEmojiLookup(emojis);
   const withEmojis =
-    emojiByCode.size === 0
+    emojis.length === 0
       ? linkedContent
-      : linkedContent.replace(/:([^\s:]+):/g, (match) => {
-          const emoji = emojiByCode.get(match);
-          if (!emoji) return match;
-          const alt = emoji.name.replace(/[[\]]/g, "");
-          const url = appendRaycastImageSize(
-            emoji.img_url,
-            EMOJI_SIZE,
-            EMOJI_SIZE,
-          );
-          return `![${alt}](${url})`;
-        });
+      : replaceEmojiShortcodes(
+          linkedContent,
+          emojiLookup,
+          (emoji, _shortcode, match) => {
+            if (!emoji) return match;
+            const alt = emoji.name.replace(/[[\]]/g, "");
+            const url = appendRaycastImageSize(
+              emoji.img_url,
+              EMOJI_SIZE,
+              EMOJI_SIZE,
+            );
+            return `![${alt}](${url})`;
+          },
+        );
 
   return withEmojis.replace(
     MARKDOWN_IMAGE_PATTERN,
@@ -308,27 +317,39 @@ export function commentFloorLabel(floorPath: string | undefined): string {
   return floorPath || "?";
 }
 
-export function commentPreview(comment: CommentItem): string {
+export function commentPreview(
+  comment: CommentItem,
+  emojiLookup: EmojiLookup = EMPTY_EMOJI_LOOKUP,
+): string {
   if (comment.is_deleted) return UI.common.deletedComment;
 
-  const text = (comment.content ?? "")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, UI.common.image)
-    .replace(/[#>*_`~]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const text = replaceEmojiShortcodes(
+    (comment.content ?? "")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, UI.common.image)
+      .replace(/[#>*_`~]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+    emojiLookup,
+  );
 
   if (!text) return UI.common.emptyComment;
   return text.length > 90 ? `${text.slice(0, 89)}…` : text;
 }
 
-export function commentParentPreview(comment: CommentItem): string | undefined {
+export function commentParentPreview(
+  comment: CommentItem,
+  emojiLookup: EmojiLookup = EMPTY_EMOJI_LOOKUP,
+): string | undefined {
   const parent = comment.parent;
   if (!parent) return undefined;
 
   const author = parent.author?.username ?? UI.common.anonymous;
   if (parent.is_deleted) return UI.format.parentDeleted(author);
 
-  const text = (parent.content ?? "").replace(/\s+/g, " ").trim();
+  const text = replaceEmojiShortcodes(
+    (parent.content ?? "").replace(/\s+/g, " ").trim(),
+    emojiLookup,
+  );
   if (!text) return author;
   return UI.format.parentText(
     author,

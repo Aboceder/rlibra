@@ -10,7 +10,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ApiError,
@@ -19,7 +19,11 @@ import {
   describeActionError,
   type Emoji,
 } from "../lib/api";
-import { loadEmojis } from "../lib/emojis";
+import {
+  createEmojiLookup,
+  loadEmojis,
+  replaceEmojiShortcodes,
+} from "../lib/emojis";
 import { renderMarkdown } from "../lib/format";
 import { UI } from "../lib/strings";
 
@@ -143,6 +147,7 @@ export function CommentForm({
   const [content, setContent] = useState("");
   const [contentError, setContentError] = useState<string>();
   const [emojis, setEmojis] = useState<Emoji[]>([]);
+  const emojiLookup = useMemo(() => createEmojiLookup(emojis), [emojis]);
   const [isEmojisLoading, setIsEmojisLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const actionLock = useRef(false);
@@ -277,7 +282,9 @@ export function CommentForm({
         replyTarget.floorLabel,
         replyTarget.authorName,
       )
-    : UI.comments.postTargetLabel(postTitle?.trim() || shortId);
+    : UI.comments.postTargetLabel(
+        replaceEmojiShortcodes(postTitle?.trim() || shortId, emojiLookup),
+      );
 
   return (
     <Form

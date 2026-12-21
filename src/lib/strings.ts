@@ -260,12 +260,80 @@ export const UI = {
     following: "关注",
     followers: "粉丝",
   },
+  notifications: {
+    view: "通知",
+    navigationTitle: "通知",
+    navigationTitleUnread: (count: number) => `通知（${count} 条未读）`,
+    subtitleUnread: (count: number) => `${count} 条未读`,
+    loading: "正在加载通知…",
+    checkingSignIn: "正在检查登录状态…",
+    signInRequired: "登录 2Libra 后即可查看通知。",
+    signIn: "登录 2Libra",
+    loadFailedTitle: "通知加载失败",
+    loadFailed: (error: string) => `**通知加载失败**\n\n${error}`,
+    searchPlaceholder: "搜索通知内容（最多 50 个字符）…",
+    searchTooLongTitle: "搜索内容过长",
+    searchTooLongDescription: "通知搜索最多支持 50 个字符。",
+    filterTooltip: "筛选通知",
+    quickFilters: "快捷筛选",
+    typeFilters: "通知类型",
+    filterAll: "全部通知",
+    filterUnread: "未读",
+    noNotifications: "暂无通知",
+    noNotificationsDescription: "当前没有可显示的通知。",
+    noUnread: "暂无未读通知",
+    noUnreadDescription: "所有通知都已读。",
+    noSearchResults: "没有匹配的通知",
+    noSearchResultsDescription: (query: string) =>
+      `没有与“${query}”匹配的通知。`,
+    unreadSummary: (count: number) =>
+      count > 0 ? `${count} 条未读` : "已全部读完",
+    unread: "未读",
+    markRead: "标为已读",
+    markAllRead: "全部标为已读",
+    markingAllRead: "正在全部标为已读",
+    allMarkedRead: "已全部标为已读",
+    noUnreadToast: "没有未读通知",
+    markReadFailedTitle: "标记已读失败",
+    openPost: "打开帖子",
+    openProfile: "打开个人主页",
+    openLink: "打开链接",
+    copyLink: "复制链接",
+    loadMore: "加载更多",
+    loadMoreFailed: "加载更多失败",
+    loadingMore: "正在加载更多…",
+    typeReply: "回复",
+    typeReplyMention: "回复并提及",
+    typeMention: "提及",
+    typeReaction: "表态",
+    typeFavorite: "收藏",
+    typeCommentPin: "评论置顶",
+    typeFollow: "新关注",
+    typeBadgeUnlocked: "获得徽章",
+    typeLevelUp: "升级提示",
+    typeAttributeUp: "属性提升",
+    typeReward: "打赏",
+    typePandora: "潘多拉",
+    typeContentCheck: "内容检定",
+    typeSystem: "系统消息",
+    typeOther: "通知",
+    coinsSigned: (amount: number) => `${amount > 0 ? "+" : ""}${amount} 金币`,
+    followedYou: "关注了你",
+  },
+  widgets: {
+    openNotifications: "打开通知",
+    signedOutTitle: "未登录",
+    signedOutSubtitle: "登录后查看未读通知。",
+    loadFailedTitle: "通知加载失败",
+    openFailedTitle: "无法打开通知",
+    checking: "正在加载未读通知…",
+  },
   about: {
     navigationTitle: (extensionTitle: string) => `关于 ${extensionTitle}`,
     markdown: (extensionTitle: string, developerName: string) =>
       `# ${extensionTitle}
 
-浏览 2Libra 公开帖子与评论，支持匿名使用；登录后可评论、表态、打赏，并获取账号身份、个性化字段与更高读取配额。
+浏览 2Libra 公开帖子与评论，支持匿名使用；登录后可管理通知、评论、表态、打赏，并获取账号身份、个性化字段与更高读取配额。
 
 本应用由 ${developerName} 独立开发运营，与 2Libra 无隶属或合作关系。
 
@@ -277,16 +345,19 @@ export const UI = {
 
 - \`profile\`：读取当前登录用户的公开资料，用于展示账号身份。
 - \`read\`：携带令牌浏览公开帖子、评论与用户内容，获得更高配额与个性化字段。
+- \`read:me\`：读取你的通知及其他私人账号列表。
+- \`read:economy\`：读取你的金币余额及相关账号数据。
+- \`write:topic\`：为后续发帖与编辑功能预留。
 - \`write:comment\`：在你主动提交时发布评论和回复。
-- \`interact\`：对帖子和评论进行表态。
-- \`read:economy\`：读取你的金币余额。
+- \`interact\`：对内容进行表态、收藏、书签和关注。
 - \`write:economy\`：提交打赏及可能产生金币变动的互动。
+- \`upload\`：为后续图片上传功能预留。
 
 表态按 2Libra 站内规则计费：普通表态 20 金币；点赞或爱心表态对帖子为 45 金币（作者 +24）、对评论为 35 金币（作者 +16）。每次发送表态前都会展示金额并确认。打赏前会展示当前余额；固定金额会再次确认，随机金额模式会在提交时选出 100–500 金币并立即打赏，成功后通过提示显示实际金额。
 
 打赏金额为 100 至 500 金币，并受每人每日 3,000、每应用每日 20,000 金币的额度限制。不能打赏自己的内容，也不能重复打赏同一帖子或评论。
 
-已有登录令牌的用户需要退出后重新登录，才能取得新增权限；应用本身也需在 2Libra 获得 \`write:comment\`、\`interact\`、\`read:economy\`、\`write:economy\` 权限。你可以随时在 2Libra 的「授权应用」页面撤销本应用的授权。当前版本不会发帖，也不会自动执行任何金币操作；评论和回复仅在你主动提交时发布。`,
+为避免后续功能反复重新授权，本应用会一次性请求全部权限。已有登录令牌的用户需要退出后重新登录，才能取得新增权限；应用本身也需在 2Libra 获得上述全部权限。你可以随时在 2Libra 的「授权应用」页面撤销本应用的授权。当前版本不会发帖、上传图片，也不会自动执行任何金币操作；评论、表态、打赏与通知均由你主动触发。`,
   },
   auth: {
     expiredMessage: "登录已过期，请重新登录",
@@ -334,6 +405,8 @@ export const UI = {
     invalidComments: "评论响应格式不符合预期",
     invalidEmojiMap: "表情映射响应格式不符合预期",
     invalidBalance: "金币余额响应格式不符合预期",
+    invalidNotifications: "通知响应格式不符合预期",
+    invalidNotificationCount: "通知未读数响应格式不符合预期",
     unknown: "发生未知错误",
     insufficientScope: (message: string, scopes: string[]) => {
       const base = message.trim().replace(/[.!?。！？]$/, "");
