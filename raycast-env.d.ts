@@ -15,10 +15,20 @@ declare type Preferences = ExtensionPreferences
 declare namespace Preferences {
   /** Preferences accessible in the `browse-posts` command */
   export type BrowsePosts = ExtensionPreferences & {}
+  /** Preferences accessible in the `notifications` command */
+  export type Notifications = ExtensionPreferences & {}
+}
+
+declare namespace Preferences {
+  namespace Widgets {
+    export type UnreadNotifications = ExtensionPreferences & {}
+  }
 }
 
 declare namespace Arguments {
   /** Arguments passed to the `browse-posts` command */
   export type BrowsePosts = {}
+  /** Arguments passed to the `notifications` command */
+  export type Notifications = {}
 }
 
