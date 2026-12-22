@@ -19,6 +19,7 @@ import {
   describeActionError,
   type Emoji,
 } from "../lib/api";
+import { isAllowedAvatarUrl } from "../lib/avatars";
 import {
   createEmojiLookup,
   loadEmojis,
@@ -344,7 +345,11 @@ export function CommentForm({
             key={emoji.id || emoji.code}
             value={emoji.code}
             title={`${emoji.code} · ${emoji.name}`}
-            icon={{ source: emoji.img_url, fallback: Icon.Emoji }}
+            icon={
+              isAllowedAvatarUrl(emoji.img_url)
+                ? { source: emoji.img_url, fallback: Icon.Emoji }
+                : Icon.Emoji
+            }
             keywords={[
               emoji.code,
               emoji.name,
