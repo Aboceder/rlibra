@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rlibra",
   "title": "Rlibra",
-  "description": "Raycast 上的 2Libra 非官方第三方客户端，支持浏览帖子与评论、搜索全站帖子、管理通知，登录后可发表评论、表态或打赏。",
+  "description": "使用 2Libra 非官方第三方客户端浏览和搜索帖子与评论、发表评论、管理通知、表态或打赏。",
   "icon": "icon.png",
   "author": "Aboceder",
   "platforms": ["macOS", "Windows"],
