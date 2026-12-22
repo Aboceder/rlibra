@@ -41,6 +41,7 @@ export function postUrl(post: Pick<PostSummary, "short_id" | "node">): string {
 }
 
 const COMMENT_PAGE_SIZE = 30;
+const CODE_FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 export function commentLocatedFloor(comment: CommentItem): number {
   let current: CommentItem | CommentParent | null | undefined = comment;
@@ -276,6 +277,37 @@ function appendRaycastImageSize(
   return `${base}${separator}raycast-width=${width}${heightParam}${hash}`;
 }
 
+function closeOpenCodeFence(markdown: string): string {
+  let openFence: { character: string; length: number } | undefined;
+
+  for (const line of markdown.split(/\r?\n/)) {
+    const match = CODE_FENCE_LINE.exec(line);
+    if (!match) continue;
+
+    const marker = match[1];
+    const info = match[2];
+    const character = marker[0];
+
+    if (!openFence) {
+      if (character === "`" && info.includes("`")) continue;
+      openFence = { character, length: marker.length };
+      continue;
+    }
+
+    if (
+      character === openFence.character &&
+      marker.length >= openFence.length &&
+      info.trim().length === 0
+    ) {
+      openFence = undefined;
+    }
+  }
+
+  if (!openFence) return markdown;
+  const separator = markdown.endsWith("\n") ? "" : "\n";
+  return `${markdown}${separator}${openFence.character.repeat(openFence.length)}`;
+}
+
 export function renderMarkdown(content: string, emojis: Emoji[]): string {
   if (!content) return content;
 
@@ -299,7 +331,7 @@ export function renderMarkdown(content: string, emojis: Emoji[]): string {
           },
         );
 
-  return withEmojis.replace(
+  const rendered = withEmojis.replace(
     MARKDOWN_IMAGE_PATTERN,
     (match, alt: string, url: string, title = "") => {
       const sizedUrl = appendRaycastImageSize(url, CONTENT_IMAGE_WIDTH);
@@ -307,6 +339,7 @@ export function renderMarkdown(content: string, emojis: Emoji[]): string {
       return `![${alt}](${sizedUrl}${title})`;
     },
   );
+  return closeOpenCodeFence(rendered);
 }
 
 export function commentReactions(comment: CommentItem) {

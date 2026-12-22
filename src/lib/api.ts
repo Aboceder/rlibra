@@ -1,5 +1,6 @@
 import {
   AuthExpiredError,
+  getAuthSessionVersion,
   getValidAccessToken,
   logout,
   refreshAccessToken,
@@ -350,10 +351,15 @@ async function request<T>(
 ): Promise<T> {
   const url = `${API_BASE}${path}`;
   const authMode = options.auth ?? "optional";
+  const sessionVersion = getAuthSessionVersion();
   let token: string | undefined;
 
   if (authMode !== "none") {
     token = await getValidAccessToken();
+  }
+
+  if (token && getAuthSessionVersion() !== sessionVersion) {
+    throw new AuthExpiredError();
   }
 
   if (authMode === "required" && !token) {
@@ -367,12 +373,22 @@ async function request<T>(
     if (!token) throw error;
 
     if (error instanceof ApiError && error.status === 401) {
+      if (getAuthSessionVersion() !== sessionVersion) {
+        throw error;
+      }
+
       const refreshedToken = await refreshAccessToken();
+      if (getAuthSessionVersion() !== sessionVersion) {
+        throw error;
+      }
 
       try {
         return await fetchApi<T>(url, options.signal, refreshedToken, options);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401) {
+          if (getAuthSessionVersion() !== sessionVersion) {
+            throw retryError;
+          }
           await logout();
           throw new AuthExpiredError();
         }

@@ -214,7 +214,6 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
                 UI.oauth.stateMismatchTitle,
                 UI.oauth.stateMismatchMessage,
               );
-              finish(new Error(UI.oauth.stateMismatchError));
               return;
             }
 
@@ -248,18 +247,17 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
               UI.oauth.authorizationSuccessMessage,
             );
             finish(undefined, code);
-          } catch (error) {
-            sendHtml(
-              response,
-              500,
-              UI.oauth.authorizationFailedTitle,
-              UI.oauth.callbackFailedMessage,
-            );
-            finish(
-              error instanceof Error
-                ? error
-                : new Error(UI.oauth.callbackFailedError),
-            );
+          } catch {
+            if (!response.headersSent) {
+              sendHtml(
+                response,
+                500,
+                UI.oauth.authorizationFailedTitle,
+                UI.oauth.callbackFailedMessage,
+              );
+            } else if (!response.writableEnded) {
+              response.end();
+            }
           }
         };
 
