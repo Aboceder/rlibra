@@ -20,12 +20,14 @@
     {
       "name": "browse-posts",
       "title": "Browse Posts",
+      "subtitle": "Rlibra",
       "description": "浏览和搜索 2Libra 帖子，阅读评论，登录后可评论或互动。",
       "mode": "view"
     },
     {
       "name": "notifications",
       "title": "Notifications",
+      "subtitle": "Rlibra",
       "description": "查看并管理你的 2Libra 通知。",
       "mode": "view"
     }
