@@ -250,7 +250,7 @@ export default function UnreadNotificationsWidget() {
         ? error
         : isSignedOut
           ? UI.widgets.signedOutSubtitle
-          : UI.notifications.noUnreadDescription;
+          : undefined;
   const primaryAction = isSignedOut ? (
     <Action title={UI.notifications.signIn} icon={Icon.Key} onAction={signIn} />
   ) : error && !hasData ? (
