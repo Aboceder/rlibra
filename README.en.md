@@ -13,13 +13,14 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 ## Features
 
 - **Anonymous access**: browse public posts and comments without creating an API key or configuring credentials.
-- **Multiple feeds**: switch between Latest, 24-hour Popular, and 7-day Popular.
+- **Post channels**: switch between New Posts, Hot Today, and Hot This Week.
 - **Full-site search**: enter at least two characters to search 2Libra posts. Results paginate automatically.
 - **Unified details**: read the post and its comments in one continuous Markdown view, including images, emoji shortcodes, author badges, node details, tags, view counts, and access restrictions.
 - **Threaded comments**: read pinned comments and nested replies with floor references, linked user mentions, circular avatars, and reaction summaries.
-- **Comments**: write top-level comments and threaded replies in Markdown, insert 2Libra emoji, and preview before posting.
+- **Comments and replies**: write top-level comments and threaded replies in Markdown, insert 2Libra emoji, and preview before posting.
 - **Notifications**: view unread counts, filter notifications by type or unread status, search notification content, open related posts, and mark one or all notifications as read.
 - **Notification widget**: add **Rlibra Unread** to Raycast Root Search to browse unread notifications directly; select a notification to open its related post, or open the full notification center. It refreshes whenever Raycast opens.
+- **Profile**: signed-in users can open their 2Libra profile to view account details, attributes, introduction, and community counts.
 - **Optional 2Libra sign-in**: authenticate through OAuth 2.0 with PKCE using a local loopback callback. No backend service or client secret is required.
 - **Reactions**: react to posts and comments after signing in. Each action shows its coin cost and requires confirmation.
 - **Rewards**: reward posts and comments with 100 to 500 coins after reviewing the balance. Fixed amounts are confirmed before submission; random mode rewards immediately and reports the chosen amount.
@@ -29,7 +30,7 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 
 | Command       | Description                                                                                                                    |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Browse Posts  | Browse 2Libra feeds and search results, read and write comments, view your profile, and interact after signing in.             |
+| Browse Posts  | Browse 2Libra post channels and search results, read and write comments, view your profile, and interact after signing in.     |
 | Notifications | View and manage your 2Libra notifications after signing in, including unread counts, filters, search, and mark-as-read actions. |
 
 ## Setup
@@ -37,9 +38,9 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 No API key, client ID, or additional configuration is required.
 
 1. Open Raycast and run **Browse Posts**.
-2. Clear the search field to browse feeds, or enter at least two characters to search 2Libra.
+2. Clear the search field to browse post channels, or enter at least two characters to search 2Libra.
 3. Select a post to read its content and comments in the same detail view.
-4. To write a comment, choose **Write Comment**. To reply, react, or reward, open the Action Panel and choose **Interact...**, then select a post or comment.
+4. To write a comment or reply, choose **Reply**. To react or reward, open the Action Panel and choose **Interact**, then select a post or comment.
 5. When signed in, run **Notifications** or choose **Notifications** from the account actions.
 6. When signed in, open the account actions and choose **View Profile** to view your 2Libra profile.
 

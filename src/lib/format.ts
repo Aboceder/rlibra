@@ -749,7 +749,7 @@ export function renderRewardBar(
       const details = [
         `@${username}`,
         typeof reward.amount === "number"
-          ? `+${reward.amount} 金币`
+          ? `+${UI.common.coins(reward.amount)}`
           : undefined,
         reward.created_at
           ? formatRelativeTime(reward.created_at, now)
@@ -765,6 +765,6 @@ export function renderRewardBar(
     environment.appearance === "dark" ? "#00D290" : "#006B4A";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="22" viewBox="0 0 ${width} 22"><rect x="0.5" y="0.5" width="${width - 1}" height="21" rx="10.5" fill="${rewardBackground}"/>${avatars}${amount ? `<text x="${textX}" y="15" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="12" font-weight="600" fill="${rewardTextColor}">${escapeHtml(amount)}</text>` : ""}</svg>`;
   const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-  const alt = amount || "打赏";
+  const alt = amount || UI.interactions.reward;
   return `\u200B<img src="${source}" width="${width}" height="22" alt="${escapeHtml(alt)}" title="${escapeHtml(rewardTitle)}" align="absmiddle" style="display:inline-block;width:${width}px;height:22px;object-fit:contain;vertical-align:middle;" />`;
 }

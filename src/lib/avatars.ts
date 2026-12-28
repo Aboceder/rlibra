@@ -197,7 +197,12 @@ export async function loadCircularAvatars(
   size = AVATAR_SIZE,
 ): Promise<Record<string, string>> {
   const uniqueUrls = [
-    ...new Set(urls.filter((url): url is string => Boolean(url))),
+    ...new Set(
+      urls.filter(
+        (url): url is string =>
+          typeof url === "string" && isAllowedAvatarUrl(url),
+      ),
+    ),
   ];
   const result: Record<string, string> = {};
   const missing: string[] = [];
