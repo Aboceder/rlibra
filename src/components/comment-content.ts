@@ -13,6 +13,7 @@ import {
   renderMarkdown,
   renderReactionBar,
   renderRewardBar,
+  renderRewardPoolBar,
 } from "../lib/format";
 import { UI } from "../lib/strings";
 
@@ -338,6 +339,7 @@ function renderCommentTree(
     const interactionRow = [
       renderReactionBar(commentReactions(comment)),
       renderRewardBar(comment.rewards, avatarSources),
+      renderRewardPoolBar(comment.reward_pool_rewards),
     ]
       .filter(Boolean)
       .join("  ");

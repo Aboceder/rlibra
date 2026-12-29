@@ -104,12 +104,140 @@ export interface AccessGuard {
   passed: boolean;
 }
 
+export interface PostScore {
+  target_name?: string;
+  score?: number;
+  comment?: string | null;
+  category?: string | null;
+}
+
+export interface VoteOption {
+  id?: string;
+  text?: string;
+  vote_count?: number;
+  order?: number;
+}
+
+export interface PostVote {
+  id?: string;
+  type?: "pk" | "multiple" | string;
+  title?: string;
+  max_choices?: number;
+  vote_deadline?: string | null;
+  voting_finished?: boolean;
+  result_visible?: boolean;
+  is_deleted?: boolean;
+  options?: VoteOption[];
+}
+
+export interface BetOption {
+  id?: string;
+  text?: string;
+  order?: number;
+  total_coins?: number;
+}
+
+export interface PostBet {
+  id?: string;
+  title?: string;
+  status?: string;
+  participate_deadline?: string | null;
+  settled_option_id?: string | null;
+  settled_at?: string | null;
+  invalidated_at?: string | null;
+  invalidation_reason?: string | null;
+  options?: BetOption[];
+}
+
+export interface PostRewardPool {
+  current_coins?: number;
+  finished?: boolean;
+  is_expired?: boolean;
+}
+
+export interface PostCollectionLink {
+  short_id?: string;
+  node_slug?: string;
+  title?: string;
+}
+
+export interface PostCollection {
+  id?: string;
+  name?: string;
+  post_count?: number;
+  sort_order?: number;
+  prev?: PostCollectionLink | null;
+  next?: PostCollectionLink | null;
+}
+
+export interface RedeemCode {
+  id?: string;
+  code?: string;
+  is_redeemed?: boolean;
+  redeemed_by?: {
+    username?: string;
+    avatar_url?: string | null;
+  } | null;
+  redeemed_at?: string | null;
+}
+
+export interface LotteryWinner {
+  username?: string;
+  floor?: number;
+  flat_floor?: number;
+  comment_id?: string;
+}
+
+export interface LotteryResult {
+  finished_at?: string;
+  comment?: {
+    id?: string;
+    located_floor?: number;
+    flat_floor?: number;
+  } | null;
+  winners?: LotteryWinner[];
+}
+
+export interface PostExtra {
+  redeem_codes?: RedeemCode[];
+  code_description?: string | null;
+  max_redeem_per_user?: number | null;
+  enable_red_packet?: boolean;
+  lottery?: LotteryResult | null;
+  restricted_access_type?: "pro" | "reward" | "d20" | "auction" | string | null;
+  restricted_d20_attr?: string | null;
+  restricted_d20_threshold?: number | null;
+  restricted_duration_months?: number | null;
+  restricted_auction_top_n?: number | null;
+  restricted_auction_deadline?: string | null;
+  restricted_auction_settled_at?: string | null;
+  has_restricted_hidden_body?: boolean;
+}
+
+export interface PostScript {
+  id?: string;
+  content?: string;
+  created_at?: string;
+  updated_at?: string;
+  is_deleted?: boolean;
+}
+
+export interface RewardPoolReward {
+  amount?: number;
+}
+
 export interface PostDetail extends PostSummary {
   content: string;
   content_html?: string;
   comments_closed?: boolean;
   access_guard?: AccessGuard | null;
-  postscripts?: unknown[];
+  postscripts?: PostScript[];
+  score?: PostScore | null;
+  vote?: PostVote | null;
+  bet?: PostBet | null;
+  reward_pool?: PostRewardPool | null;
+  post_collection?: PostCollection | null;
+  extra?: PostExtra | null;
   reactions_summary?: CommentReaction[];
   my_reactions?: ReactionChoice[];
   rewards?: RewardRecord[];
@@ -174,6 +302,7 @@ export interface CommentItem {
   reactions_summary?: CommentReaction[];
   my_reactions?: ReactionChoice[];
   rewards?: RewardRecord[];
+  reward_pool_rewards?: RewardPoolReward[];
   my_bookmarked?: boolean;
   violation_pending?: boolean;
 }
