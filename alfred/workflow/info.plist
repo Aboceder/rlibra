@@ -1,0 +1,366 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>bundleid</key>
+	<string>com.rlibra.alfred</string>
+	<key>category</key>
+	<string>Productivity</string>
+	<key>connections</key>
+	<dict>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000001</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>3C1A9B10-5D2E-4F40-9A61-000000000010</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000002</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>3C1A9B10-5D2E-4F40-9A61-000000000010</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000003</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>3C1A9B10-5D2E-4F40-9A61-000000000010</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000020</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>3C1A9B10-5D2E-4F40-9A61-000000000021</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+	</dict>
+	<key>createdby</key>
+	<string>Rlibra</string>
+	<key>description</key>
+	<string>非官方 2Libra 客户端：匿名浏览帖子与评论、全站搜索、通知中心、OAuth 登录、回复、表态、打赏与个人信息。参考 Aboceder/rlibra。</string>
+	<key>disabled</key>
+	<false/>
+	<key>name</key>
+	<string>Rlibra</string>
+	<key>objects</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttreatemptyqueryasnil</key>
+				<false/>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>keyword</key>
+				<string>rl</string>
+				<key>queuedelaycustom</key>
+				<integer>3</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string>正在加载 2Libra…</string>
+				<key>script</key>
+				<string>/usr/bin/python3 rlibra.py rl "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>subtext</key>
+				<string>浏览 2Libra 帖子、搜索、通知与互动</string>
+				<key>title</key>
+				<string>Rlibra</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>3C1A9B10-5D2E-4F40-9A61-000000000001</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttreatemptyqueryasnil</key>
+				<false/>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>keyword</key>
+				<string>rln</string>
+				<key>queuedelaycustom</key>
+				<integer>3</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string>正在加载 2Libra…</string>
+				<key>script</key>
+				<string>/usr/bin/python3 rlibra.py rln "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>subtext</key>
+				<string>2Libra 通知中心：筛选、搜索与已读管理</string>
+				<key>title</key>
+				<string>Rlibra 通知</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>3C1A9B10-5D2E-4F40-9A61-000000000002</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttreatemptyqueryasnil</key>
+				<false/>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>keyword</key>
+				<string>rlu</string>
+				<key>queuedelaycustom</key>
+				<integer>3</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string>正在加载 2Libra…</string>
+				<key>script</key>
+				<string>/usr/bin/python3 rlibra.py rlu "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>subtext</key>
+				<string>只看 2Libra 未读通知</string>
+				<key>title</key>
+				<string>Rlibra 未读</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>3C1A9B10-5D2E-4F40-9A61-000000000003</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>script</key>
+				<string>/usr/bin/python3 action.py "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>3C1A9B10-5D2E-4F40-9A61-000000000010</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>availableviaurlhandler</key>
+				<true/>
+				<key>triggerid</key>
+				<string>rlview</string>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.external</string>
+			<key>uid</key>
+			<string>3C1A9B10-5D2E-4F40-9A61-000000000020</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>behaviour</key>
+				<integer>2</integer>
+				<key>fontmode</key>
+				<integer>0</integer>
+				<key>fontsizing</key>
+				<integer>0</integer>
+				<key>footertext</key>
+				<string>Rlibra · 2Libra 客户端</string>
+				<key>inputfile</key>
+				<string>textview.py</string>
+				<key>inputtype</key>
+				<integer>1</integer>
+				<key>loadingtext</key>
+				<string>正在加载内容…</string>
+				<key>outputmode</key>
+				<integer>0</integer>
+				<key>scriptinput</key>
+				<integer>0</integer>
+				<key>spellchecking</key>
+				<integer>0</integer>
+				<key>stackview</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.userinterface.text</string>
+			<key>uid</key>
+			<string>3C1A9B10-5D2E-4F40-9A61-000000000021</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>readme</key>
+	<string># Rlibra for Alfred
+
+非官方 2Libra 客户端 Alfred Workflow，参考 Raycast 扩展 Rlibra（https://github.com/Aboceder/rlibra，MIT）实现。
+
+## 快速开始
+- 输入 `rl` 打开主菜单：最新帖子、今日热议、近期热议、通知、未读通知、个人信息 / 登录、帮助、退出登录。
+- 输入 `rl 关键词` 搜索全站帖子（至少 2 个字符）。
+- 输入 `rln` 打开通知中心，`rlu` 只看未读通知。
+- 输入 `rl help` 在 Alfred 文本视图中查看完整命令、快捷键与金币规则。
+
+## 常用快捷键
+- 帖子：↩ 阅读 · ⌘↩ 浏览器打开 · ⌥↩ 互动列表 · ⌃↩ 表态 · ⇧↩ 打赏
+- 互动列表：↩ 回复 · ⌥↩ 表态 · ⌃↩ 打赏 · ⌘↩ 复制内容 / 查看详情
+- 通知：↩ 打开并标为已读 · ⌘↩ 浏览器打开 · ⌥↩ 仅标为已读
+
+## 登录
+使用 2Libra 官方 OAuth 2.0 PKCE 流程，在浏览器中授权，令牌仅保存在本机 Alfred Workflow Data 目录（0600）。
+
+本 Workflow 独立开发，与 2Libra 官方无关；内容版权归原作者所有。
+</string>
+	<key>uidata</key>
+	<dict>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000001</key>
+		<dict>
+			<key>x</key>
+			<integer>40</integer>
+			<key>y</key>
+			<integer>40</integer>
+		</dict>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000002</key>
+		<dict>
+			<key>x</key>
+			<integer>40</integer>
+			<key>y</key>
+			<integer>150</integer>
+		</dict>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000003</key>
+		<dict>
+			<key>x</key>
+			<integer>40</integer>
+			<key>y</key>
+			<integer>260</integer>
+		</dict>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000010</key>
+		<dict>
+			<key>x</key>
+			<integer>300</integer>
+			<key>y</key>
+			<integer>150</integer>
+		</dict>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000020</key>
+		<dict>
+			<key>x</key>
+			<integer>40</integer>
+			<key>y</key>
+			<integer>380</integer>
+		</dict>
+		<key>3C1A9B10-5D2E-4F40-9A61-000000000021</key>
+		<dict>
+			<key>x</key>
+			<integer>300</integer>
+			<key>y</key>
+			<integer>380</integer>
+		</dict>
+	</dict>
+	<key>variablesdontexport</key>
+	<array/>
+	<key>version</key>
+	<string>1.0.0</string>
+	<key>webaddress</key>
+	<string>https://github.com/Aboceder/rlibra</string>
+</dict>
+</plist>

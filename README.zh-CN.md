@@ -6,6 +6,8 @@
 
 > Rlibra 是由个人独立开发的非官方 2Libra 客户端，与 2Libra 不存在隶属、合作、认可或运营关系。
 
+> 另提供 **Alfred 5 Workflow** 版本：[`alfred/`](alfred/README.zh-CN.md)。
+
 ## 简介
 
 Rlibra 将 2Libra 的核心浏览与互动能力带入 Raycast，适合键盘优先的快速阅读流程。匿名浏览无需任何配置；登录为可选功能，用于获取账号身份、个性化字段、更高读取配额，以及通知、评论、表态和打赏能力。

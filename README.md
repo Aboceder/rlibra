@@ -6,6 +6,8 @@ Browse 2Libra, manage notifications, read and write comments, and react or rewar
 
 > Rlibra is an independent, unofficial client for 2Libra. It is not affiliated with, endorsed by, or operated by 2Libra.
 
+> Also available as an **Alfred 5 Workflow**: [`alfred/`](alfred/README.md).
+
 ## Overview
 
 Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interaction. Anonymous browsing works out of the box. Signing in is optional and adds account identity, personalized fields, higher read quotas, notifications, comments, reactions, and rewards.
