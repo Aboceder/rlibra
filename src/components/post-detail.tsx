@@ -35,6 +35,10 @@ import {
   renderTagRow,
   renderMarkdown,
 } from "../lib/format";
+import {
+  buildPostExtensionMarkdown,
+  buildPostScoreMarkdown,
+} from "../lib/post-extensions";
 import { recommendedEmojis } from "../lib/reactions";
 import { findRewardByUser } from "../lib/rewards";
 import { UI } from "../lib/strings";
@@ -130,6 +134,11 @@ ${UI.post.accessDenied}`;
   const header = `${avatar} ${author} ｜ ${metadataParts.join(" ｜ ")}`;
   const content = post.content?.trim();
   const body = content ? renderMarkdown(content, emojis) : UI.post.emptyContent;
+  const scoreMarkdown = buildPostScoreMarkdown(post);
+  const extensionMarkdown = buildPostExtensionMarkdown(post, emojis);
+  const bodySections = [scoreMarkdown, body, extensionMarkdown]
+    .filter((section): section is string => Boolean(section))
+    .join("\n\n");
   const reactionPills = renderReactionBar(post.reactions_summary);
   const rewardBar = renderRewardBar(post.rewards, avatarSources);
   const tagRow = renderTagRow((post.tags ?? []).map((tag) => tag.name));
@@ -137,7 +146,7 @@ ${UI.post.accessDenied}`;
     .filter(Boolean)
     .join(" ");
   const bottom = bottomRow ? `\n\n${bottomRow}` : "";
-  return `# ${title}\n\n${header}\n\n${body}${bottom}`;
+  return `# ${title}\n\n${header}\n\n${bodySections}${bottom}`;
 }
 
 function buildMergedMarkdown(

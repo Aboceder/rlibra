@@ -8,6 +8,7 @@ import type {
   Emoji,
   EquippedBadge,
   PostSummary,
+  RewardPoolReward,
   RewardRecord,
 } from "./api";
 import {
@@ -515,7 +516,7 @@ function renderAuthorIcons(author: AuthorLike): string {
   return icons.length > 0 ? ` ${icons.join(" ")}` : "";
 }
 
-function measureTextWidth(label: string, fontSize: number): number {
+export function measureTextWidth(label: string, fontSize: number): number {
   const textWidth = Array.from(label).reduce((width, character) => {
     if (character === "\uFE0F" || character === "\u200D") return width;
     if (
@@ -561,9 +562,11 @@ export function renderCapsulePill(
   options: {
     align?: "absmiddle" | "right";
     textColor?: string;
+    backgroundColor?: string;
     transparent?: boolean;
     fontSize?: number;
     fontWeight?: number;
+    title?: string;
   } = {},
 ): string {
   const fontSize = options.fontSize ?? 11;
@@ -572,7 +575,7 @@ export function renderCapsulePill(
   const height = fontSize + 7;
   const align = options.align ?? "absmiddle";
   const floatStyle = align === "right" ? "float:right;" : "";
-  const capsuleBackground = "#D5D1EA";
+  const capsuleBackground = options.backgroundColor ?? "#D5D1EA";
   const capsuleTextColor = "#8023FF";
   const background = options.transparent
     ? ""
@@ -580,7 +583,10 @@ export function renderCapsulePill(
   const textColor = options.textColor ?? capsuleTextColor;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${background}<text x="${width / 2}" y="${height - 5.5}" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Apple Color Emoji','Segoe UI Emoji',sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" fill="${textColor}">${escapeHtml(label)}</text></svg>`;
   const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-  return `<img src="${source}" width="${width}" height="${height}" alt="${escapeHtml(label)}" align="${align}" style="width:${width}px;height:${height}px;object-fit:contain;${floatStyle}" />`;
+  const titleAttribute = options.title
+    ? ` title="${escapeHtml(options.title)}"`
+    : "";
+  return `<img src="${source}" width="${width}" height="${height}" alt="${escapeHtml(label)}"${titleAttribute} align="${align}" style="width:${width}px;height:${height}px;object-fit:contain;${floatStyle}" />`;
 }
 
 const TRANSPARENT_IMAGE = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>').toString("base64")}`;
@@ -767,4 +773,28 @@ export function renderRewardBar(
   const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
   const alt = amount || UI.interactions.reward;
   return `\u200B<img src="${source}" width="${width}" height="22" alt="${escapeHtml(alt)}" title="${escapeHtml(rewardTitle)}" align="absmiddle" style="display:inline-block;width:${width}px;height:22px;object-fit:contain;vertical-align:middle;" />`;
+}
+
+export function renderRewardPoolBar(
+  rewards: RewardPoolReward[] | null | undefined,
+): string {
+  const entries = Array.isArray(rewards) ? rewards : [];
+  const total = entries.reduce((sum, reward) => {
+    const amount = reward?.amount;
+    return typeof amount === "number" && Number.isFinite(amount) && amount > 0
+      ? sum + amount
+      : sum;
+  }, 0);
+  if (total <= 0) return "";
+
+  const amount = new Intl.NumberFormat(UI.locale).format(total);
+  const background = environment.appearance === "dark" ? "#3B2F1A" : "#FFF4D6";
+  const textColor = environment.appearance === "dark" ? "#FFD166" : "#9A6700";
+  return `\u200B${renderCapsulePill(`💰 ${amount}`, {
+    backgroundColor: background,
+    textColor,
+    title: UI.postExtensions.rewardPoolRewardTitle(amount),
+    fontSize: 12,
+    fontWeight: 600,
+  })}`;
 }
